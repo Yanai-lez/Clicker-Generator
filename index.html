@@ -20,7 +20,8 @@
 
 <main>
   <section class="preview" aria-label="תצוגה מקדימה">
-    <canvas id="previewCanvas" width="640" height="520"></canvas>
+    <canvas id="preview3d" width="640" height="440"></canvas>
+    <canvas id="previewCanvas" width="640" height="520" hidden></canvas>
     <svg id="shapeSvg" viewBox="-160 -160 320 320" role="img" aria-label="תצוגת הקליקר" hidden>
       <path id="shapePath" stroke="rgba(0,0,0,.25)" stroke-width="2"></path>
       <circle id="holeCircle" cx="0" cy="-60" r="9" fill="#141824" stroke="rgba(255,255,255,.4)" stroke-width="2"></circle>
@@ -28,10 +29,11 @@
       <text id="previewText" x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-weight="bold"></text>
     </svg>
     <div class="row center">
-      <label class="mini">סיבוב תצוגה
-        <input id="rotateRange" type="range" min="-60" max="60" value="0" step="1">
-      </label>
+      <button id="view3dBtn" class="active">🧊 תלת־ממד</button>
+      <button id="view2dBtn">🖼️ דו־ממד</button>
+      <button id="resetViewBtn">🎯 אפס מבט</button>
     </div>
+    <p class="note">גוררים לסיבוב, צובטים או גוללים לזום, שתי אצבעות להזזה.</p>
     <div id="sizeLabel" class="size-label">48 מ"מ</div>
   </section>
 
@@ -45,6 +47,14 @@
       <button data-preset="smiley">😀 סמיילי</button>
       <button data-preset="star">⭐ כוכב</button>
       <button data-preset="bolt">⚡ ברק</button>
+      <button data-preset="crown">👑 כתר</button>
+      <button data-preset="mushroom">🍄 פטרייה</button>
+      <button data-preset="rocket">🚀 רקטה</button>
+      <button data-preset="cat">🐱 חתול</button>
+      <button data-preset="flower">🌸 פרח</button>
+      <button data-preset="ghost">👻 רוח</button>
+      <button data-preset="dice">🎲 קובייה</button>
+      <button data-preset="note">🎵 תו</button>
     </div>
 
     <h2>2. פיקסלים וצבעים</h2>
@@ -54,9 +64,16 @@
     <label>מספר צבעים: <span id="colorCountLabel">4</span>
       <input id="colorCountRange" type="range" min="2" max="8" value="4" step="1">
     </label>
+    <label>בהירות: <span id="brightLabel">0</span>
+      <input id="brightRange" type="range" min="-80" max="80" value="0" step="5">
+    </label>
+    <label>ניגודיות: <span id="contrastLabel">0</span>
+      <input id="contrastRange" type="range" min="-80" max="80" value="0" step="5">
+    </label>
     <div class="row">
       <button id="bgToggle" class="active">הסר רקע בהיר ✓</button>
       <button id="smoothToggle">החלק פיקסלים בודדים</button>
+      <button id="lockToggle">נעל לצבעי פילמנט</button>
     </div>
     <div id="palette" class="palette" aria-label="צבעי התמונה"></div>
     <p class="note">אפשר ללחוץ על צבע בפלטה ולהחליף אותו בצבע פילמנט שיש לך.</p>
@@ -70,9 +87,22 @@
       <button data-shape="hexagon">⬡ משושה</button>
       <button data-shape="heart">❤️ לב</button>
       <button data-shape="star">⭐ כוכב</button>
+      <button data-shape="diamond">💎 יהלום</button>
+      <button data-shape="oval">🥚 אליפסה</button>
+      <button data-shape="triangle">🔺 משולש</button>
+      <button data-shape="cloud">☁️ ענן</button>
     </div>
     <h2>טקסט על הקליקר</h2>
     <input id="textInput" type="text" value="ינאי" maxlength="20" placeholder="השם שלך">
+    <label>גופן
+      <select id="fontSelect">
+        <option value="bold">עבה רגיל</option>
+        <option value="rounded">מעוגל</option>
+        <option value="serif">קלאסי</option>
+        <option value="mono">מכונת כתיבה</option>
+        <option value="hand">כתב יד</option>
+      </select>
+    </label>
     <h2>צבעים</h2>
     <div class="row colors">
       <label>בסיס <input id="baseColor" type="color" value="#2563eb"></label>
@@ -101,16 +131,27 @@
     </div>
     <label>צבע גוף <input id="bodyColor" type="color" value="#1f2937"></label>
 
+    <h2>מכסה עם גזע מתג</h2>
+    <div class="row">
+      <button id="capToggle" class="active">מכסה + גזע Cherry MX ✓</button>
+    </div>
+    <label>צבע מכסה <input id="capColor" type="color" value="#ffb020"></label>
+    <p class="note">המכסה מודפס ליד הגוף, עם גזע צלב שמתחבר למתג ה־MX. בתצוגת התלת־ממד הוא מרחף מעל הגוף.</p>
+
     <h2>הורדה להדפסה</h2>
-    <button id="scadBtn" class="primary">⬇️ הורד OpenSCAD צבעוני (.scad)</button>
+    <button id="mfBtn" class="primary">⬇️ הורד 3MF צבעוני ל־Bambu Studio</button>
+    <button id="scadBtn" class="secondary">⬇️ הורד OpenSCAD צבעוני (.scad)</button>
     <button id="stlBtn" class="secondary">⬇️ הורד STL (צבע אחד)</button>
     <button id="copyBtn" class="secondary">📋 העתק הגדרות</button>
     <p id="status" class="status" aria-live="polite"></p>
-    <p class="note">ה־OpenSCAD כולל מודול נפרד לכל צבע, כדי לשייך פילמנטים ב־AMS. ה־STL הוא אותו מודל בצבע אחד. החור המרכזי הוא 14×14 מ"מ, המידה המקובלת למתג MX בפלטה. מומלץ להדפיס ניסיון קטן ולבדוק שהמתג נכנס בלחץ קל לפני הדפסה סופית.</p>
+    <p class="note">ה־3MF כולל אובייקט נפרד לכל צבע ולמכסה, עם שיוך אקסטרודר ל־AMS ב־Bambu Studio. ה־OpenSCAD כולל מודול נפרד לכל צבע. החור המרכזי הוא 14×14 מ"מ למתג MX, וגזע המכסה הוא צלב של כ־3.9 מ"מ. מומלץ להדפיס ניסיון קטן ולבדוק שהמתג והגזע נכנסים בלחץ קל לפני הדפסה סופית.</p>
   </section>
 </main>
 
-<footer>נבנה על ידי ינאי · גרסה 2</footer>
+<footer>נבנה על ידי ינאי · גרסה 3</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="mesh.js"></script>
+<script src="preview3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

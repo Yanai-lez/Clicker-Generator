@@ -110,7 +110,33 @@ const PRESETS = {
   bolt: { palette: ["#ffe600", "#2563eb"], rows: [
     "....XXXX.", "...XXXX..", "..XXXX...", ".XXXXXX..",
     "....XXX..", "...XXX...", "..XX.....", ".XX......"] },
+  crown: { palette: ["#ffb020", "#e63946"], rows: [
+    "X...X...X", "XX..X..XX", "XXX.X.XXX", "XXXXXXXXX",
+    "XoXXoXXoX", "XXXXXXXXX", ".XXXXXXX.", "........."] },
+  mushroom: { palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
+    "..XXXXX..", ".XoXXXoX.", "XXoXXXoXX", "XXXXXXXXX",
+    "...bbb...", "...bbb...", "..bbbbb..", "........."] },
+  rocket: { palette: ["#e5e7eb", "#e63946", "#2563eb"], rows: [
+    "....X....", "...XXX...", "...XoX...", "...XXX...",
+    "..XXXXX..", ".ooXXXoo.", "oo.XXX.oo", "....b...."] },
+  cat: { palette: ["#f59e0b", "#222222"], rows: [
+    "XX.....XX", "XXX...XXX", "XXXXXXXXX", "XoXXXXXoX",
+    "XXXXXXXXX", "XXXoooXXX", ".XXXXXXX.", "..X...X.."] },
+  flower: { palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
+    "..XX.XX..", ".XXXXXXX.", "XX.ooo.XX", "XX.ooo.XX",
+    ".XXXXXXX.", "..XX.XX..", "....b....", "...bbb..."] },
+  ghost: { palette: ["#f8fafc", "#222222"], rows: [
+    "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
+    "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "X.XX.XX.X"] },
+  dice: { palette: ["#f8fafc", "#e63946"], rows: [
+    "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "XXXXoXXXX",
+    "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "........."] },
+  note: { palette: ["#8b5cf6"], rows: [
+    ".....XXXX", ".....X..X", ".....X...", ".....X...",
+    ".....X...", "..XXXX...", ".XXXXXX..", "..XXXX..."] },
 };
+// preset rows use X=palette[0], o=palette[1], b=palette[2]
+function presetCharIndex(ch) { return ch === "o" ? 1 : ch === "b" ? 2 : 0; }
 function presetGrid(name, targetW) {
   const p = PRESETS[name] || PRESETS.heart;
   const sw = p.rows[0].length, sh = p.rows.length;
@@ -118,13 +144,62 @@ function presetGrid(name, targetW) {
   const cells = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const ch = p.rows[Math.floor(y * sh / h)][Math.floor(x * sw / w)];
-    cells.push(ch === "." ? -1 : ch === "o" ? 1 : 0);
+    cells.push(ch === "." ? -1 : Math.min(presetCharIndex(ch), p.palette.length - 1));
   }
   return { w, h, cells, palette: p.palette.slice() };
 }
 
 // ---------- shape mode (from v1) ----------
-const SHAPES = ["circle", "square", "hexagon", "heart", "star"];
+const SHAPES = ["circle", "square", "hexagon", "heart", "star", "diamond", "oval", "triangle", "cloud"];
+const FONTS = {
+  bold: { css: "bold Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
+  rounded: { css: "bold 'Arial Rounded MT Bold', Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
+  serif: { css: "bold Georgia, serif", scad: "Liberation Serif:style=Bold" },
+  mono: { css: "bold 'Courier New', monospace", scad: "Liberation Mono:style=Bold" },
+  hand: { css: "'Comic Sans MS', cursive", scad: "Liberation Sans:style=Italic" },
+};
+function shapePoints(shape, size) {
+  const r = size / 2;
+  if (shape === "circle") {
+    const pts = [];
+    for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+    return pts;
+  }
+  if (shape === "oval") {
+    const pts = [];
+    for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; pts.push([r * Math.cos(a), r * 0.72 * Math.sin(a)]); }
+    return pts;
+  }
+  if (shape === "diamond") return [[0, r], [r * 0.72, 0], [0, -r], [-r * 0.72, 0]];
+  if (shape === "triangle") return [[0, r], [r * 0.9, -r * 0.75], [-r * 0.9, -r * 0.75]];
+  if (shape === "cloud") {
+    const pts = [];
+    const bumps = [[-0.55, -0.1, 0.34], [-0.2, 0.18, 0.42], [0.25, 0.22, 0.46], [0.58, -0.08, 0.32]];
+    for (let i = 0; i <= 72; i++) {
+      const a = i / 72 * Math.PI * 2;
+      let rr = 0.3;
+      for (const [bx, by, br] of bumps) {
+        const d = Math.hypot(Math.cos(a) - bx, Math.sin(a) - by);
+        rr = Math.max(rr, br + 0.55 - d * 0.55);
+      }
+      pts.push([Math.cos(a) * rr * size * 0.62, Math.sin(a) * rr * size * 0.55]);
+    }
+    return pts;
+  }
+  if (shape === "square") {
+    const c = size * 0.18, pts = [];
+    for (const [cx, cy, start] of [[r - c, r - c, 0], [-r + c, r - c, 90], [-r + c, -r + c, 180], [r - c, -r + c, 270]]) {
+      for (let i = 0; i <= 5; i++) {
+        const a = (start + i / 5 * 90) * Math.PI / 180;
+        pts.push([cx + c * Math.cos(a), cy + c * Math.sin(a)]);
+      }
+    }
+    return pts;
+  }
+  if (shape === "hexagon") return hexPoints(r);
+  if (shape === "star") return starPoints(r, r * 0.48);
+  return heartPoints(size);
+}
 function starPoints(outer, inner, n = 5) {
   const pts = [];
   for (let i = 0; i < n * 2; i++) {
@@ -161,11 +236,7 @@ function shapePath(shape, size) {
       `V ${r - c}`, `Q ${r} ${r} ${r - c} ${r}`, `H ${-r + c}`,
       `Q ${-r} ${r} ${-r} ${r - c}`, `V ${-r + c}`, `Q ${-r} ${-r} ${-r + c} ${-r}`, "Z"].join(" ");
   }
-  let pts;
-  if (shape === "hexagon") pts = hexPoints(r);
-  else if (shape === "star") pts = starPoints(r, r * 0.48);
-  else if (shape === "heart") pts = heartPoints(size).map(([x, y]) => [x, -y]);
-  else pts = hexPoints(r);
+  let pts = shapePoints(shape, size).map(([x, y]) => [x, -y]);
   return pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ") + " Z";
 }
 function scadPoints(pts) {
@@ -233,9 +304,7 @@ function generateShapeScad(o) {
   let base2d;
   if (shape === "circle") base2d = `circle(r = ${r});`;
   else if (shape === "square") base2d = `offset(r = ${(size * 0.18).toFixed(2)}) square(${size} - 2 * ${(size * 0.18).toFixed(2)}, center = true);`;
-  else if (shape === "hexagon") base2d = `polygon(points = ${scadPoints(hexPoints(r))});`;
-  else if (shape === "star") base2d = `polygon(points = ${scadPoints(starPoints(r, r * 0.48))});`;
-  else base2d = `polygon(points = ${scadPoints(heartPoints(size))});`;
+  else base2d = `polygon(points = ${scadPoints(shapePoints(shape, size))});`;
   const fontSize = Math.max(4, Math.min(size * 0.28, (size * 1.1) / Math.max(1, text.length)));
   return `// Clicker generated by Clicker-Generator (shape mode)
 // Shape: ${shape}, size: ${size} mm, text: "${text}"
@@ -246,7 +315,7 @@ module base_2d() { ${base2d} }
 module clicker_text() {
   linear_extrude(height = text_height)
     text("${text}", size = ${fontSize.toFixed(2)}, halign = "center", valign = "center",
-         font = "Liberation Sans:style=Bold");
+         font = "${(FONTS[o.font] || FONTS.bold).scad}");
 }
 difference() {
   union() {
@@ -311,6 +380,26 @@ function generateImageStl(o) {
   return trianglesToStl(tris);
 }
 
+const FILAMENT_COLORS = ["#ffffff", "#000000", "#e63946", "#f97316", "#ffd23f",
+  "#22c55e", "#2563eb", "#8b5cf6", "#ec4899", "#8d6e63", "#9ca3af", "#06b6d4"];
+function snapToFilaments(palette) {
+  return palette.map((hex) => {
+    const [r, g, b] = hexToRgb(hex);
+    let best = FILAMENT_COLORS[0], bestD = Infinity;
+    for (const f of FILAMENT_COLORS) {
+      const [fr, fg, fb] = hexToRgb(f);
+      const d = (r - fr) ** 2 + (g - fg) ** 2 + (b - fb) ** 2;
+      if (d < bestD) { bestD = d; best = f; }
+    }
+    return best;
+  });
+}
+function adjustPixel(r, g, b, brightness, contrast) {
+  const f = (259 * (contrast + 255)) / (255 * (259 - contrast));
+  const adj = (v) => clamp(f * (v + brightness - 128) + 128, 0, 255);
+  return [adj(r), adj(g), adj(b)];
+}
+
 function paramsText(o) {
   const lines = [
     `מצב: ${o.mode === "image" ? "תמונה" : "צורה וטקסט"}`,
@@ -330,7 +419,8 @@ function paramsText(o) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    quantize, smoothCells, runsOf, presetGrid, shapePath,
+    quantize, smoothCells, runsOf, presetGrid, shapePath, shapePoints,
+    snapToFilaments, adjustPixel, PRESETS, SHAPES, FONTS,
     generateImageScad, generateShapeScad, generateImageStl, paramsText,
   };
 }
@@ -346,6 +436,9 @@ if (typeof document !== "undefined") {
     shape: "circle", text: "ינאי", baseColor: "#2563eb", textColor: "#ffffff", raised: true,
     widthMm: 48, thickness: 5, pixelHeight: 2,
     mxSocket: true, keychain: false, bodyColor: "#1f2937", rotate: 0,
+    view3d: true, cap: true, capColor: "#ffb020",
+    brightness: 0, contrast: 0, lockPalette: false, font: "bold",
+    currentPreset: "heart",
   };
 
   function rebuildFromImage() {
@@ -362,10 +455,13 @@ if (typeof document !== "undefined") {
     for (let i = 0; i < w * h; i++) {
       const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], a = data[i * 4 + 3];
       const lightBg = state.removeBg && r > 235 && g > 235 && b > 235;
-      pixels.push(a < 128 || lightBg ? null : [r, g, b]);
+      pixels.push(a < 128 || lightBg ? null
+        : adjustPixel(r, g, b, state.brightness, state.contrast));
     }
     const q = quantize(pixels, state.colorCount);
-    state.grid = { w, h, palette: q.palette, cells: state.smooth ? smoothCells(q.cells, w, h) : q.cells };
+    state.grid = { w, h,
+      palette: state.lockPalette ? snapToFilaments(q.palette) : q.palette,
+      cells: state.smooth ? smoothCells(q.cells, w, h) : q.cells };
   }
 
   function renderPalette() {
@@ -434,6 +530,7 @@ if (typeof document !== "undefined") {
     const t = $("previewText");
     t.textContent = state.text;
     t.setAttribute("fill", state.textColor);
+    t.style.font = (FONTS[state.font] || FONTS.bold).css;
     t.setAttribute("font-size", Math.max(16, Math.min(px * 0.28, (px * 1.1) / Math.max(1, state.text.length))));
     t.style.opacity = state.raised ? "1" : "0.55";
     $("holeCircle").style.display = state.keychain ? "" : "none";
@@ -445,14 +542,44 @@ if (typeof document !== "undefined") {
       b.classList.toggle("active", (b.dataset.raised === "1") === state.raised));
   }
 
+  function modelOptions(layout) {
+    return Object.assign({}, state, {
+      capLayout: layout,
+      shapePoints: shapePoints(state.shape, state.widthMm),
+    });
+  }
+  function draw3d() {
+    const canvas = $("preview3d");
+    if (!window.Preview3D || !Preview3D.init(canvas)) {
+      canvas.hidden = true;
+      $("previewCanvas").hidden = state.mode !== "image";
+      $("shapeSvg").hidden = state.mode === "image";
+      return false;
+    }
+    canvas.hidden = false;
+    $("previewCanvas").hidden = true;
+    $("shapeSvg").hidden = true;
+    Preview3D.setModel(MeshEngine.buildModel(modelOptions("preview")), state.widthMm);
+    return true;
+  }
+
   function render() {
     const image = state.mode === "image";
     $("tabImage").classList.toggle("active", image);
     $("tabShape").classList.toggle("active", !image);
     $("imageControls").hidden = !image;
     $("shapeControls").hidden = image;
-    $("previewCanvas").hidden = !image;
-    $("shapeSvg").hidden = image;
+    $("view3dBtn").classList.toggle("active", state.view3d);
+    $("view2dBtn").classList.toggle("active", !state.view3d);
+    $("previewCanvas").hidden = !image || state.view3d;
+    $("shapeSvg").hidden = image || state.view3d;
+    $("preview3d").hidden = !state.view3d;
+    $("capToggle").classList.toggle("active", state.cap);
+    $("capToggle").textContent = state.cap ? "מכסה + גזע Cherry MX ✓" : "מכסה + גזע Cherry MX";
+    $("lockToggle").classList.toggle("active", state.lockPalette);
+    $("lockToggle").textContent = state.lockPalette ? "נעול לצבעי פילמנט ✓" : "נעל לצבעי פילמנט";
+    $("brightLabel").textContent = state.brightness;
+    $("contrastLabel").textContent = state.contrast;
     $("mxToggle").classList.toggle("active", state.mxSocket);
     $("mxToggle").textContent = state.mxSocket ? "חור למתג Cherry MX ✓" : "חור למתג Cherry MX";
     $("holeToggle").classList.toggle("active", state.keychain);
@@ -465,7 +592,11 @@ if (typeof document !== "undefined") {
     $("widthLabel").textContent = state.widthMm;
     $("thickLabel").textContent = state.thickness;
     $("pixelHeightLabel").textContent = state.pixelHeight;
-    if (image) { renderPalette(); drawPreview(); } else drawShape();
+    if (image) renderPalette();
+    if (state.view3d) {
+      if (image) drawPreview(); else drawShape();
+      draw3d();
+    } else if (image) drawPreview(); else drawShape();
   }
 
   function download(name, blob) {
@@ -492,13 +623,14 @@ if (typeof document !== "undefined") {
   document.querySelectorAll("[data-preset]").forEach((b) =>
     b.addEventListener("click", () => {
       state.sourceImage = null;
+      state.currentPreset = b.dataset.preset;
       state.grid = presetGrid(b.dataset.preset, state.gridW);
       render();
     }));
   $("gridRange").addEventListener("input", (e) => {
     state.gridW = Number(e.target.value);
     if (state.sourceImage) rebuildFromImage();
-    else state.grid = presetGrid("heart", state.gridW);
+    else state.grid = presetGrid(state.currentPreset, state.gridW);
     render();
   });
   $("colorCountRange").addEventListener("input", (e) => {
@@ -527,23 +659,58 @@ if (typeof document !== "undefined") {
   $("sizeRange").addEventListener("input", (e) => { state.widthMm = Number(e.target.value); render(); });
   $("thickRange").addEventListener("input", (e) => { state.thickness = Number(e.target.value); render(); });
   $("pixelHeightRange").addEventListener("input", (e) => { state.pixelHeight = Number(e.target.value); render(); });
-  $("rotateRange").addEventListener("input", (e) => { state.rotate = Number(e.target.value); drawPreview(); });
   $("bodyColor").addEventListener("input", (e) => { state.bodyColor = e.target.value; render(); });
   $("mxToggle").addEventListener("click", () => { state.mxSocket = !state.mxSocket; render(); });
   $("holeToggle").addEventListener("click", () => { state.keychain = !state.keychain; render(); });
 
+  $("view3dBtn").addEventListener("click", () => { state.view3d = true; render(); });
+  $("view2dBtn").addEventListener("click", () => { state.view3d = false; render(); });
+  $("resetViewBtn").addEventListener("click", () => {
+    if (window.Preview3D) Preview3D.resetView();
+  });
+  $("capToggle").addEventListener("click", () => { state.cap = !state.cap; render(); });
+  $("capColor").addEventListener("input", (e) => { state.capColor = e.target.value; render(); });
+  $("brightRange").addEventListener("input", (e) => {
+    state.brightness = Number(e.target.value);
+    if (state.sourceImage) rebuildFromImage();
+    render();
+  });
+  $("contrastRange").addEventListener("input", (e) => {
+    state.contrast = Number(e.target.value);
+    if (state.sourceImage) rebuildFromImage();
+    render();
+  });
+  $("lockToggle").addEventListener("click", () => {
+    state.lockPalette = !state.lockPalette;
+    if (state.sourceImage) rebuildFromImage();
+    else if (state.lockPalette) state.grid.palette = snapToFilaments(state.grid.palette);
+    render();
+  });
+  $("fontSelect").addEventListener("change", (e) => { state.font = e.target.value; render(); });
+  $("mfBtn").addEventListener("click", () => {
+    const objects = MeshEngine.buildModel(modelOptions("print"));
+    const check = MeshEngine.validateMesh(objects);
+    const bad = check.filter((r) => r.nan || r.degenerate);
+    download("clicker.3mf", new Blob([MeshEngine.generate3mf(objects, "Clicker")],
+      { type: "model/3mf" }));
+    $("status").textContent = bad.length
+      ? "קובץ ה־3MF ירד, אבל נמצאה בעיית גאומטריה — בדוק ב־Bambu Studio."
+      : "קובץ ה־3MF הצבעוני ירד ✓ פתח ב־Bambu Studio ושייך פילמנט לכל אובייקט.";
+  });
+
   $("scadBtn").addEventListener("click", () => {
-    const scad = state.mode === "image" ? generateImageScad(state) : generateShapeScad(state);
+    let scad = state.mode === "image" ? generateImageScad(state) : generateShapeScad(state);
+    if (state.cap) scad += MeshEngine.capScad(state);
     download("clicker.scad", new Blob([scad], { type: "text/plain;charset=utf-8" }));
     $("status").textContent = "קובץ ה־OpenSCAD ירד ✓ כל צבע הוא מודול נפרד לשיוך ב־AMS.";
   });
   $("stlBtn").addEventListener("click", () => {
-    if (state.mode !== "image") {
-      $("status").textContent = "במצב צורה וטקסט מורידים OpenSCAD ומייצאים STL ממנו.";
-      return;
-    }
-    download("clicker.stl", new Blob([generateImageStl(state)], { type: "model/stl" }));
-    $("status").textContent = "קובץ ה־STL ירד ✓ זה אותו מודל בצבע אחד.";
+    const objects = MeshEngine.buildModel(modelOptions("print"));
+    const tris = objects.flatMap((o) => o.triangles);
+    download("clicker.stl", new Blob([trianglesToStl(tris)], { type: "model/stl" }));
+    $("status").textContent = state.mode === "image"
+      ? "קובץ ה־STL ירד ✓ אותו מודל בצבע אחד, כולל מכסה."
+      : "קובץ ה־STL ירד ✓ צורה ומכסה בצבע אחד, בלי הטקסט (הטקסט ב־OpenSCAD).";
   });
   $("copyBtn").addEventListener("click", async () => {
     try {
