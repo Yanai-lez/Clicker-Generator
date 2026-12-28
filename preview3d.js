@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v11 — original 3D preview. Renders the same mm meshes
+// Clicker Generator v12 — original 3D preview. Renders the same mm meshes
 // that get exported, on a build plate with soft shadows and matte plastic.
 // Drag = orbit (with inertia), wheel/pinch = zoom, right/two-finger = pan.
 (function () {
@@ -8,10 +8,10 @@
   let plateGroup = null, plateSize = 256, cutOpen = false, extraObjects = [];
   let shadowPlane = null, keyLight = null;
   // current + goal camera state for smooth damping
-  const cam = { theta: 0.72, phi: 0.98, dist: 190 };
-  const goal = { theta: 0.72, phi: 0.98, dist: 190 };
+  const cam = { theta: 1.22, phi: 0.82, dist: 190 };
+  const goal = { theta: 1.22, phi: 0.82, dist: 190 };
   let fitDist = 190, target = null, goalTarget = null;
-  const HOME = { theta: 0.72, phi: 0.98 };
+  const HOME = { theta: 1.22, phi: 0.82 };
 
   function init(canvas) {
     if (ready || failed) return ready;
@@ -31,28 +31,29 @@
       camera = new THREE.PerspectiveCamera(38, 1.25, 1, 3000);
       target = new THREE.Vector3(0, 0, 6);
       goalTarget = target.clone();
-      scene.add(new THREE.HemisphereLight(0xffffff, 0xc9d2e0, 0.85));
-      keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-      keyLight.position.set(90, -70, 170);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.62));
+      keyLight = new THREE.DirectionalLight(0xfff6ec, 0.52);
+      keyLight.position.set(70, -80, 150);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(2048, 2048);
-      keyLight.shadow.camera.left = -130; keyLight.shadow.camera.right = 130;
-      keyLight.shadow.camera.top = 130; keyLight.shadow.camera.bottom = -130;
-      keyLight.shadow.camera.near = 20; keyLight.shadow.camera.far = 520;
-      keyLight.shadow.bias = -0.0004;
-      keyLight.shadow.radius = 4;
+      Object.assign(keyLight.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 40, far: 420 });
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.6;
+      keyLight.shadow.radius = 5;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       scene.add(keyLight);
-      const fill = new THREE.DirectionalLight(0xdbe7ff, 0.38);
-      fill.position.set(-110, 80, 70);
+      const fill = new THREE.DirectionalLight(0xdfe8ff, 0.16);
+      fill.position.set(-110, -20, 60);
       scene.add(fill);
-      const rim = new THREE.DirectionalLight(0xffffff, 0.3);
-      rim.position.set(-30, 130, 120);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.14);
+      rim.position.set(-30, 130, 90);
       scene.add(rim);
       group = new THREE.Group();
       scene.add(group);
       buildPlate();
       bindControls(canvas);
       window.addEventListener("resize", draw);
+      if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas);
       ready = true;
       return true;
     } catch (e) { failed = true; lastError = e; console.error("Preview3D init failed:", e); return false; }
@@ -128,7 +129,7 @@
   function clampDist(d) { return Math.min(700, Math.max(45, d)); }
   function pan(dx, dy) {
     const s = goal.dist / 620;
-    const right = new THREE.Vector3(Math.cos(goal.theta), Math.sin(goal.theta), 0);
+    const right = new THREE.Vector3(Math.sin(goal.theta), Math.cos(goal.theta), 0);
     goalTarget.addScaledVector(right, -dx * s);
     goalTarget.z = Math.max(-10, Math.min(90, goalTarget.z + dy * s));
   }
@@ -136,22 +137,21 @@
   // ---- build plate: textured top, darker edge, fine grid ----
   function plateTexture() {
     const c = document.createElement("canvas");
-    c.width = c.height = 512;
+    c.width = c.height = 1024;
     const x = c.getContext("2d");
-    x.fillStyle = "#454b54"; x.fillRect(0, 0, 512, 512);
-    // fine speckle like a textured PEI sheet
-    for (let i = 0; i < 9000; i++) {
-      const g = 58 + Math.random() * 34;
-      x.fillStyle = "rgb(" + g + "," + (g + 4) + "," + (g + 10) + ")";
-      x.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6);
+    x.fillStyle = "#a9afb8"; x.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 30000; i++) {
+      const g = 150 + Math.random() * 42;
+      x.fillStyle = "rgb(" + g + "," + (g + 4) + "," + (g + 11) + ")";
+      x.fillRect(Math.random() * 1024, Math.random() * 1024, 1.8, 1.8);
     }
-    x.strokeStyle = "rgba(190,198,210,0.34)"; x.lineWidth = 1;
-    for (let i = 0; i <= 512; i += 512 / 25.6) { // 10mm cells on a 256 plate
-      x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke();
-      x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke();
+    const step = 1024 * 10 / (plateSize || 256);
+    for (let i = 0, n = 0; i <= 1024; i += step, n++) {
+      x.strokeStyle = n % 5 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.6)";
+      x.lineWidth = n % 5 ? 1 : 2;
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 1024); x.stroke();
+      x.beginPath(); x.moveTo(0, 1024 - i); x.lineTo(1024, 1024 - i); x.stroke();
     }
-    x.strokeStyle = "rgba(215,222,232,0.75)"; x.lineWidth = 3;
-    x.strokeRect(1, 1, 510, 510);
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = 8;
     if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
@@ -165,8 +165,8 @@
     }
     plateGroup = new THREE.Group();
     const size = plateSize || 256, thick = 4;
-    const edge = new THREE.MeshStandardMaterial({ color: 0x2e333b, roughness: 0.6, metalness: 0.3 });
-    const top = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.78, metalness: 0.12 });
+    const edge = new THREE.MeshStandardMaterial({ color: 0x5b626d, roughness: 0.55, metalness: 0.35 });
+    const top = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.92, metalness: 0.0 });
     const plate = new THREE.Mesh(
       new THREE.BoxGeometry(size, size, thick),
       [edge, edge, edge, edge, top, edge]);
@@ -176,11 +176,11 @@
     // soft contact shadow blob under the model (in addition to shadow map)
     const sc = document.createElement("canvas"); sc.width = sc.height = 256;
     const sx = sc.getContext("2d");
-    const grad = sx.createRadialGradient(128, 128, 10, 128, 128, 126);
-    grad.addColorStop(0, "rgba(10,14,22,0.55)");
-    grad.addColorStop(0.65, "rgba(10,14,22,0.28)");
-    grad.addColorStop(1, "rgba(20,26,38,0)");
-    sx.fillStyle = grad; sx.fillRect(0, 0, 256, 256);
+    sx.filter = "blur(16px)";
+    sx.fillStyle = "rgba(14,18,28,0.5)";
+    sx.beginPath();
+    sx.moveTo(90, 40); sx.arcTo(216, 40, 216, 216, 50); sx.arcTo(216, 216, 40, 216, 50);
+    sx.arcTo(40, 216, 40, 40, 50); sx.arcTo(40, 40, 216, 40, 50); sx.fill();
     shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 90),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
@@ -199,49 +199,70 @@
   function applyCut() {
     if (!group) return;
     const plane = cutOpen ? [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)] : null;
-    group.traverse((m) => { if (m.material) m.material.clippingPlanes = plane; });
+    group.traverse((m) => {
+      if (!m.material) return;
+      m.material.clippingPlanes = plane;
+      m.material.side = cutOpen ? THREE.DoubleSide : THREE.FrontSide;
+      m.material.needsUpdate = true;
+    });
   }
   function setExtraObjects(objects) { extraObjects = objects || []; }
 
   function materialFor(obj) {
     const name = obj.name || "";
     const isMetal = name === "mx_pins";
-    const isDark = name.indexOf("mx_") === 0;
     const col = new THREE.Color(obj.color);
     if (col.convertSRGBToLinear) col.convertSRGBToLinear();
     return new THREE.MeshStandardMaterial({
       color: col,
-      roughness: isMetal ? 0.3 : isDark ? 0.45 : 0.36,
+      roughness: isMetal ? 0.32 : name.indexOf("mx_") === 0 ? 0.42 : 0.55,
       metalness: isMetal ? 0.85 : 0.0,
-      flatShading: true,
+      side: cutOpen ? THREE.DoubleSide : THREE.FrontSide,
     });
+  }
+  // smooth shading on curved walls, crisp edges above 35 degrees
+  function creasedGeometry(triangles) {
+    const pos = [], faces = [], around = new Map();
+    const key = (p) => Math.round(p[0] * 500) + "," + Math.round(p[1] * 500) + "," + Math.round(p[2] * 500);
+    for (const t of triangles) {
+      const [a, b, c] = t.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+      const n = b.sub(a).cross(c.sub(a));
+      const face = { t, n, u: n.clone().normalize() };
+      faces.push(face);
+      for (const p of t) {
+        const k = key(p);
+        if (!around.has(k)) around.set(k, []);
+        around.get(k).push(face);
+      }
+    }
+    const nor = [], sum = new THREE.Vector3();
+    for (const f of faces) for (const p of f.t) {
+      sum.set(0, 0, 0);
+      for (const g of around.get(key(p))) if (g.u.dot(f.u) > 0.82) sum.add(g.n);
+      sum.normalize();
+      pos.push(p[0], p[1], p[2]);
+      nor.push(sum.x, sum.y, sum.z);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    return geo;
   }
 
   function setModel(objects, fitMm) {
     if (!ready) return;
     while (group.children.length) {
-      disposeObject(group.children.pop());
+      const child = group.children[group.children.length - 1];
+      group.remove(child);
+      disposeObject(child);
     }
+    group.position.set(0, 0, 0);
     for (const obj of [...objects, ...extraObjects]) {
-      const pos = [];
-      for (const t of obj.triangles) for (const p of t) pos.push(p[0], p[1], p[2]);
-      if (!pos.length) continue;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, materialFor(obj));
+      if (!obj.triangles.length) continue;
+      const mesh = new THREE.Mesh(creasedGeometry(obj.triangles), materialFor(obj));
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
-      // subtle edge highlight on the big shells only, not artwork pixels
-      if (obj.name === "body" || obj.name === "cap") {
-        try {
-          const edges = new THREE.LineSegments(
-            new THREE.EdgesGeometry(geo, 38),
-            new THREE.LineBasicMaterial({ color: 0x2b3442, transparent: true, opacity: 0.16 }));
-          group.add(edges);
-        } catch (_) {}
-      }
     }
     // Sit the model ON the plate: lowest point exactly at z=0
     // (exploded keeps its base on the plate too).
@@ -262,8 +283,7 @@
       if (!lastRadius || Math.abs(radius - lastRadius) / lastRadius > 0.05) goal.dist = fitDist;
       lastRadius = radius;
       if (shadowPlane) {
-        const s = Math.max(size.x, size.y) * 1.65;
-        shadowPlane.scale.set(s / 90, s / 90, 1);
+        shadowPlane.scale.set(size.x * 1.45 / 90, size.y * 1.45 / 90, 1);
         shadowPlane.position.x = center.x; shadowPlane.position.y = center.y;
       }
     } else if (fitMm) { fitDist = clampDist(fitMm * 2.6); goal.dist = fitDist; }

@@ -1,10 +1,9 @@
 "use strict";
-// Clicker Generator v9 — original geometry engine.
-// Builds closed triangle meshes in millimeters: body frame with a real
-// 14x14 Cherry MX socket hole, merged color-region prisms, and a cap
-// with an MX stem cross. Exports multicolor 3MF (stored-zip + XML)
-// ready for Bambu Studio / AMS, plus per-object STL data.
-
+// Clicker Generator v12 — original geometry engine (millimeters).
+// Body: switch deck with a 14x14 blind pocket and a surrounding wall.
+// Cap: skirt-less block with a switch cavity and a cross-socket boss that
+// ends flush with the rim, so it prints face up without supports.
+// Artwork: smoothed contours extruded per color.
 function mClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
 // ---------- triangle helpers ----------
@@ -25,8 +24,6 @@ function addBox(out, x, y, z, dx, dy, dz) {
   for (const [a, b, c] of f) tri(out, v[a], v[b], v[c]);
 }
 
-// extrude a 2D polygon (CCW or CW, simple) between z0 and z1, closed.
-// Top/bottom are triangulated with ear clipping.
 function signedArea(pts) {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -35,70 +32,6 @@ function signedArea(pts) {
   }
   return a / 2;
 }
-function earClip(ptsIn) {
-  let pts = ptsIn.map((p, i) => ({ p, i }));
-  if (signedArea(ptsIn) < 0) pts = pts.slice().reverse();
-  const tris = [];
-  const cross = (a, b, c) =>
-    (b.p[0] - a.p[0]) * (c.p[1] - a.p[1]) - (b.p[1] - a.p[1]) * (c.p[0] - a.p[0]);
-  const inTri = (p, a, b, c) => {
-    const d1 = (p[0] - b.p[0]) * (a.p[1] - b.p[1]) - (a.p[0] - b.p[0]) * (p[1] - b.p[1]);
-    const d2 = (p[0] - c.p[0]) * (b.p[1] - c.p[1]) - (b.p[0] - c.p[0]) * (p[1] - c.p[1]);
-    const d3 = (p[0] - a.p[0]) * (c.p[1] - a.p[1]) - (c.p[0] - a.p[0]) * (p[1] - a.p[1]);
-    const neg = d1 < -1e-9 || d2 < -1e-9 || d3 < -1e-9;
-    const pos = d1 > 1e-9 || d2 > 1e-9 || d3 > 1e-9;
-    return !(neg && pos);
-  };
-  let guard = 0;
-  while (pts.length > 3 && guard++ < 10000) {
-    let clipped = false;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[(i + pts.length - 1) % pts.length];
-      const b = pts[i];
-      const c = pts[(i + 1) % pts.length];
-      if (cross(a, b, c) <= 1e-12) continue;
-      let empty = true;
-      for (const q of pts) {
-        if (q === a || q === b || q === c) continue;
-        if (inTri(q.p, a, b, c)) { empty = false; break; }
-      }
-      if (!empty) continue;
-      tris.push([a.i, b.i, c.i]);
-      pts.splice(i, 1);
-      clipped = true;
-      break;
-    }
-    if (!clipped) break;
-  }
-  if (pts.length === 3) tris.push([pts[0].i, pts[1].i, pts[2].i]);
-  return tris;
-}
-function addPrism(out, ptsIn, z0, z1) {
-  // drop consecutive duplicates, normalize to CCW
-  let pts = ptsIn.filter((p, i) => {
-    const q = ptsIn[(i + 1) % ptsIn.length];
-    return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-7;
-  });
-  // drop non-consecutive duplicates too (e.g. shield corners)
-  pts = pts.filter((p, i) => pts.findIndex((q) =>
-    Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1e-7) === i);
-  if (signedArea(pts) < 0) pts = pts.slice().reverse();
-  const top = pts.map(([x, y]) => [x, y, z1]);
-  const bot = pts.map(([x, y]) => [x, y, z0]);
-  for (const [a, b, c] of earClip(pts)) {
-    tri(out, top[a], top[b], top[c]);
-    tri(out, bot[a], bot[c], bot[b]);
-  }
-  for (let i = 0; i < pts.length; i++) {
-    const j = (i + 1) % pts.length;
-    quad(out, bot[i], bot[j], top[j], top[i]);
-  }
-}
-
-// prism with a centered rectangular through-hole (MX socket in a
-// shaped body). Top/bottom triangulated by bridging the hole into the
-// outer polygon and ear-clipping; returns false if the triangulated
-// area does not match, so the caller can fall back to a cell body.
 function pointInPolygon(x, y, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -107,112 +40,6 @@ function pointInPolygon(x, y, pts) {
   }
   return inside;
 }
-function addPrismWithRectHole(out, ptsIn, hx, hy, z0, z1, holePtsIn) {
-  let pts = ptsIn.filter((p, i) => {
-    const q = ptsIn[(i + 1) % ptsIn.length];
-    return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9;
-  });
-  if (signedArea(pts) < 0) pts = pts.slice().reverse();
-  let hole = holePtsIn ? holePtsIn.map((p) => p.slice())
-    : [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]];
-  if (signedArea(hole) < 0) hole = hole.slice().reverse();
-  // The hole must sit inside the outline.
-  for (const [x, y] of hole) if (!pointInPolygon(x, y, pts)) return false;
-  // Top/bottom faces as a radial strip: each outer vertex pairs with
-  // the hole-boundary point on the same ray from the center. This
-  // triangulates the ring between outline and socket exactly for
-  // star-shaped outlines (all body shapes) and stays watertight:
-  // strip edges pair with outer walls, socket walls, and neighbours.
-  const holeOnRay = ([x, y]) => {
-    let best = null, bestT = Infinity;
-    for (let i = 0; i < hole.length; i++) {
-      const a = hole[i], b = hole[(i + 1) % hole.length];
-      const ex = b[0] - a[0], ey = b[1] - a[1];
-      const den = x * ey - y * ex;
-      if (Math.abs(den) < 1e-12) continue;
-      const t = (a[0] * ey - a[1] * ex) / den;
-      const u = (a[0] * y - a[1] * x) / den;
-      if (t > 0 && u >= -1e-9 && u <= 1 + 1e-9 && t < bestT) {
-        bestT = t; best = [x * t, y * t];
-      }
-    }
-    return best;
-  };
-  let inner = pts.map(holeOnRay);
-  if (inner.some((p) => !p)) return false;
-  // drop vertices whose outer or inner point duplicates the next one
-  // (degenerate strip quads, e.g. shield corners)
-  const keep = pts.map((p, i) => {
-    const q = pts[(i + 1) % pts.length], r = inner[(i + 1) % inner.length];
-    return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-7 &&
-      Math.hypot(inner[i][0] - r[0], inner[i][1] - r[1]) > 1e-7;
-  });
-  if (keep.filter(Boolean).length >= 3) {
-    pts = pts.filter((_, i) => keep[i]);
-    inner = inner.filter((_, i) => keep[i]);
-  }
-  const Ot = pts.map(([x, y]) => [x, y, z1]), Ob = pts.map(([x, y]) => [x, y, z0]);
-  const It = inner.map(([x, y]) => [x, y, z1]), Ib = inner.map(([x, y]) => [x, y, z0]);
-  for (let i = 0; i < pts.length; i++) {
-    const j = (i + 1) % pts.length;
-    quad(out, Ot[i], Ot[j], It[j], It[i]);   // top ring
-    quad(out, Ob[j], Ob[i], Ib[i], Ib[j]);   // bottom ring
-    quad(out, Ob[i], Ob[j], Ot[j], Ot[i]);   // outer wall
-    quad(out, Ib[j], Ib[i], It[i], It[j]);   // socket wall
-  }
-  return true;
-}
-// hollow ring between outer and inner polygons (rim, hollow walls)
-function addPrismRing(out, outerIn, innerIn, z0, z1) {
-  let outer = outerIn.slice();
-  if (signedArea(outer) < 0) outer.reverse();
-  let inner = innerIn.slice();
-  if (signedArea(inner) > 0) inner.reverse(); // CW hole
-  const trial = [];
-  const ok = addPrismWithRectHole(trial, outer, 1, 1, z0, z1, inner);
-  if (ok) { out.push(...trial); return true; }
-  return false;
-}
-// fallback shaped body: raster cells inside the polygon, minus socket
-function addCellBody(out, pts, widthIn, depthIn, thick, socket) {
-  // rasterize over the outline's own bounding box so e.g. a circle
-  // body (diameter = smaller dimension) matches the cap exactly
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  const width = Math.max(...xs) - Math.min(...xs);
-  const depth = Math.max(...ys) - Math.min(...ys);
-  const cols = 72, cell = width / cols;
-  const rows = Math.max(8, Math.round(depth / cell));
-  const cells = new Array(cols * rows).fill(-1);
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const cx = -width / 2 + (x + 0.5) * cell;
-    const cy = depth / 2 - (y + 0.5) * (depth / rows);
-    if (!pointInPolygon(cx, cy, pts)) continue;
-    if (socket && Math.abs(cx) < MX.socket / 2 && Math.abs(cy) < MX.socket / 2) continue;
-    cells[y * cols + x] = 0;
-  }
-  for (const r of mergeRects(cells, cols, rows, 0)) {
-    addBox(out, -width / 2 + r.x * cell, depth / 2 - (r.y + r.rh) * (depth / rows),
-      0, r.rw * cell, r.rh * (depth / rows), thick);
-  }
-}
-
-// rectangular frame: outer W x D, centered rectangular hole hx x hy,
-// height z0..z1. One watertight solid.
-function addFrame(out, W, D, hx, hy, z0, z1) {
-  const ow = W / 2, od = D / 2, iw = hx / 2, id = hy / 2;
-  const O = [[-ow, -od], [ow, -od], [ow, od], [-ow, od]];
-  const I = [[-iw, -id], [iw, -id], [iw, id], [-iw, id]];
-  const Ot = O.map(([x, y]) => [x, y, z1]), Ob = O.map(([x, y]) => [x, y, z0]);
-  const It = I.map(([x, y]) => [x, y, z1]), Ib = I.map(([x, y]) => [x, y, z0]);
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    quad(out, Ot[i], Ot[j], It[j], It[i]);        // top ring
-    quad(out, Ob[j], Ob[i], Ib[i], Ib[j]);        // bottom ring
-    quad(out, Ob[i], Ob[j], Ot[j], Ot[i]);        // outer wall
-    quad(out, Ib[j], Ib[i], It[i], It[j]);        // inner (socket) wall
-  }
-}
-
 // flat annulus tab (keychain ring), watertight
 function addRing(out, cx, cy, rOut, rIn, z0, z1, seg = 28) {
   const O = [], I = [];
@@ -254,17 +81,28 @@ function mergeRects(cells, w, h, color) {
   return rects;
 }
 
-// ---------- cap with Cherry MX stem cross ----------
-// Stem cross fits a standard MX stem socket: cross ~4.0 mm across,
-// arms ~1.2 mm thick, 3.6 mm long. Slightly undersized for FDM.
-const MX = { socket: 14, stemAcross: 3.9, stemArm: 1.15, stemLength: 3.6 };
-function stemCrossPoints(across = MX.stemAcross, arm = MX.stemArm) {
-  const a = across / 2, t = arm / 2;
-  return [
-    [-t, a], [t, a], [t, t], [a, t], [a, -t], [t, -t],
-    [t, -a], [-t, -a], [-t, -t], [-a, -t], [-a, t], [-t, t],
-  ];
+// ---------- color region merging ----------
+// greedy rectangle merge of same-color cells -> fewer, bigger prisms
+function mergeRects(cells, w, h, color) {
+  const used = new Uint8Array(w * h);
+  const rects = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (used[y * w + x] || cells[y * w + x] !== color) continue;
+    let rw = 1;
+    while (x + rw < w && !used[y * w + x + rw] && cells[y * w + x + rw] === color) rw++;
+    let rh = 1;
+    outer: while (y + rh < h) {
+      for (let i = 0; i < rw; i++) {
+        if (used[(y + rh) * w + x + i] || cells[(y + rh) * w + x + i] !== color) break outer;
+      }
+      rh++;
+    }
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) used[(y + j) * w + x + i] = 1;
+    rects.push({ x, y, rw, rh });
+  }
+  return rects;
 }
+
 function roundedRectPoints(w, d, r, seg = 5) {
   const pts = [];
   const corners = [[w / 2 - r, d / 2 - r, 0], [-w / 2 + r, d / 2 - r, 90],
@@ -277,225 +115,433 @@ function roundedRectPoints(w, d, r, seg = 5) {
   }
   return pts;
 }
-// stem cross as two overlapping closed boxes (vertical + horizontal bar)
-function addStemCross(out, cx, cy, z0, height, scale = 1) {
-  const a = MX.stemAcross * scale, t = MX.stemArm * scale;
-  addBox(out, cx - t / 2, cy - a / 2, z0, t, a, height);
-  addBox(out, cx - a / 2, cy - t / 2, z0, a, t, height);
+
+// ---------- star-shaped outlines (all body shapes are seen from center) ----------
+function rayRadius(pts, a) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  let best = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    const ex = q[0] - p[0], ey = q[1] - p[1];
+    const den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = (p[0] * ey - p[1] * ex) / den, u = (p[0] * dy - p[1] * dx) / den;
+    if (t > best && u >= -1e-9 && u <= 1 + 1e-9) best = t;
+  }
+  return best;
 }
-// cap plate centered at (cx, cy), plate top at zTop, stem pointing down
-function addCap(out, cx, cy, plateW, plateD, plateT, zTop, stemScale = 1) {
-  const plate = roundedRectPoints(plateW, plateD, Math.min(4, plateW * 0.18))
-    .map(([x, y]) => [x + cx, y + cy]);
-  addPrism(out, plate, zTop - plateT, zTop);
-  addStemCross(out, cx, cy, zTop - plateT - MX.stemLength, MX.stemLength + 0.01, stemScale);
+function angleSet(polys, extra = 96) {
+  const list = [];
+  for (const p of polys) for (const [x, y] of p) list.push((Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2));
+  for (let i = 0; i < extra; i++) list.push(i / extra * Math.PI * 2);
+  list.sort((a, b) => a - b);
+  return list.filter((a, i) => i === 0 || a - list[i - 1] > 2e-3).filter((a) => a < Math.PI * 2 - 2e-3);
 }
-// full-size top cap plate following the body outline, stem cross
-// centered underneath (stemDir -1) or on top for print layout (+1).
-function addShapedCap(out, pts, cx, cy, zBottom, plateT, stemScale = 1, stemDir = -1) {
-  const plate = pts.map(([x, y]) => [x + cx, y + cy]);
-  addPrism(out, plate, zBottom, zBottom + plateT);
-  if (stemDir < 0) {
-    addStemCross(out, cx, cy, zBottom - MX.stemLength, MX.stemLength + 0.01, stemScale);
-  } else {
-    addStemCross(out, cx, cy, zBottom + plateT - 0.01, MX.stemLength + 0.01, stemScale);
+const polar = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+// outline that always contains `core` (e.g. the switch cavity plus wall)
+function unionStar(pts, core) {
+  return angleSet([pts, core], 144).map((a) => polar(Math.max(rayRadius(pts, a), rayRadius(core, a)), a));
+}
+function scalePts(pts, sx, sy) { return pts.map(([x, y]) => [x * sx, y * sy]); }
+function extents(pts) {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+// pad every side of the outline by `pad` mm (radial scaling per axis)
+function padOutline(pts, pad) {
+  const e = extents(pts), w = e.maxX - e.minX, d = e.maxY - e.minY;
+  return scalePts(pts, (w + 2 * pad) / w, (d + 2 * pad) / d);
+}
+function squarePts(s, rot = 0) {
+  const c = Math.cos(rot), n = Math.sin(rot), h = s / 2;
+  return [[-h, -h], [h, -h], [h, h], [-h, h]].map(([x, y]) => [x * c - y * n, x * n + y * c]);
+}
+function circlePts(r, seg = 40) {
+  return Array.from({ length: seg }, (_, i) => polar(r, i / seg * Math.PI * 2));
+}
+// solid prism over a star-shaped outline (fan from the center)
+function addStarPrism(out, pts, z0, z1) {
+  const ring = angleSet([pts], 0).map((a) => polar(rayRadius(pts, a), a));
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    tri(out, [0, 0, z1], [a[0], a[1], z1], [b[0], b[1], z1]);
+    tri(out, [0, 0, z0], [b[0], b[1], z0], [a[0], a[1], z0]);
+    quad(out, [a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]);
   }
 }
-// recognizable Cherry MX switch for preview, as separate colored
-// objects: dark housing, lighter top shell, colored stem cross, pins.
-function switchObjects(cx, cy, zBase, pinBottom) {
-  const housing = [], top = [], stem = [], pins = [];
-  addBox(housing, cx - 7, cy - 7, zBase, 14, 14, 5);            // lower housing
-  addBox(top, cx - 5.6, cy - 5.6, zBase + 5, 11.2, 11.2, 2.4);  // top shell
-  addBox(top, cx - 4.2, cy - 4.2, zBase + 7.4, 8.4, 8.4, 0.9);  // stem collar
-  addStemCross(stem, cx, cy, zBase + 7.6, MX.stemLength + 0.6);  // stem cross
-  const pb = pinBottom === undefined ? zBase - 3 : pinBottom;
-  addBox(pins, cx - 4.5, cy - 0.4, pb, 0.8, 0.8, Math.max(0.1, zBase - pb));
-  addBox(pins, cx + 3.7, cy - 0.4, pb, 0.8, 0.8, Math.max(0.1, zBase - pb));
-  return [
-    { name: "mx_housing", color: "#2b2f36", triangles: housing },
-    { name: "mx_top", color: "#4b5563", triangles: top },
-    { name: "mx_stem", color: "#dc2626", triangles: stem },
-    { name: "mx_pins", color: "#c9a227", triangles: pins },
-  ];
+// watertight ring between two star-shaped outlines
+function addStarRing(out, outer, inner, z0, z1) {
+  const angles = angleSet([outer, inner]);
+  const O = angles.map((a) => polar(rayRadius(outer, a), a));
+  const I = angles.map((a) => polar(rayRadius(inner, a), a));
+  const p = (v, z) => [v[0], v[1], z];
+  for (let i = 0; i < angles.length; i++) {
+    const j = (i + 1) % angles.length;
+    quad(out, p(O[i], z1), p(O[j], z1), p(I[j], z1), p(I[i], z1));
+    quad(out, p(O[j], z0), p(O[i], z0), p(I[i], z0), p(I[j], z0));
+    quad(out, p(O[i], z0), p(O[j], z0), p(O[j], z1), p(O[i], z1));
+    quad(out, p(I[j], z0), p(I[i], z0), p(I[i], z1), p(I[j], z1));
+  }
 }
-function addSwitch(out, cx, cy, zBase) {
-  for (const o of switchObjects(cx, cy, zBase)) out.push(...o.triangles);
+
+// ---------- color regions -> smooth contours ----------
+function isLeftTurn(a, b) { return a[0] * b[1] - a[1] * b[0]; }
+// remove diagonal-only contacts, which would pinch a solid to a line
+function fixDiagonals(cellsIn, w, h) {
+  const c = cellsIn.slice();
+  const at = (x, y) => y * w + x;
+  for (let pass = 0; pass < 6; pass++) {
+    let changed = false;
+    for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+      const a = c[at(x, y)], b = c[at(x + 1, y)], d = c[at(x, y + 1)], e = c[at(x + 1, y + 1)];
+      if (a === e && a !== b && a !== d) { c[at(x + 1, y)] = a; changed = true; }
+      else if (b === d && b !== a && b !== e) { c[at(x, y)] = b; changed = true; }
+    }
+    if (!changed) break;
+  }
+  return c;
+}
+// returns [{color, outer:[[x,y]], holes:[[[x,y]]]}] in cell units, y down.
+// Boundaries are smoothed once on the shared vertex graph, so neighbouring
+// colors keep exactly the same edge (no gaps, no overlaps).
+function traceRegions(cellsIn, w, h) {
+  const cells = fixDiagonals(cellsIn, w, h);
+  const W = w + 1;
+  const label = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : cells[y * w + x]);
+  const adj = new Map();
+  const link = (a, b) => {
+    if (!adj.has(a)) adj.set(a, new Set());
+    if (!adj.has(b)) adj.set(b, new Set());
+    adj.get(a).add(b); adj.get(b).add(a);
+  };
+  const edges = new Map(); // color -> Map(start -> end), color on one side
+  const add = (color, a, b) => {
+    if (color < 0) return;
+    if (!edges.has(color)) edges.set(color, new Map());
+    const m = edges.get(color);
+    if (!m.has(a)) m.set(a, []);
+    m.get(a).push(b);
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = label(x, y);
+    if (c < 0) continue;
+    const tl = y * W + x, tr = tl + 1, bl = tl + W, br = bl + 1;
+    if (label(x, y - 1) !== c) { add(c, tl, tr); link(tl, tr); }
+    if (label(x + 1, y) !== c) { add(c, tr, br); link(tr, br); }
+    if (label(x, y + 1) !== c) { add(c, br, bl); link(br, bl); }
+    if (label(x - 1, y) !== c) { add(c, bl, tl); link(bl, tl); }
+  }
+  let pos = new Map();
+  for (const v of adj.keys()) pos.set(v, [v % W, Math.floor(v / W)]);
+  for (let it = 0; it < 6; it++) {
+    const next = new Map(pos);
+    for (const [v, n] of adj) {
+      if (n.size !== 2) continue;
+      const [a, b] = [...n].map((k) => pos.get(k)), p = pos.get(v);
+      next.set(v, [p[0] / 2 + (a[0] + b[0]) / 4, p[1] / 2 + (a[1] + b[1]) / 4]);
+    }
+    pos = next;
+  }
+  const offLine = (p, a, b) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return Math.abs(isLeftTurn([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]])) / len;
+  };
+  // drop near-collinear points from the shared graph
+  const removed = new Set();
+  const span = new Map();
+  for (const [v, n] of adj) {
+    if (n.size !== 2) continue;
+    const [a, b] = [...n];
+    if (adj.get(a).has(b)) continue;
+    const weight = (span.get(v + ":" + a) || 1) + (span.get(v + ":" + b) || 1);
+    if (weight > 14 || offLine(pos.get(v), pos.get(a), pos.get(b)) > 0.07) continue;
+    n.clear(); removed.add(v);
+    adj.get(a).delete(v); adj.get(b).delete(v);
+    adj.get(a).add(b); adj.get(b).add(a);
+    span.set(a + ":" + b, weight); span.set(b + ":" + a, weight);
+  }
+  // ear cutting drops exactly-collinear points (T junctions): nudge them
+  for (const [v, n] of adj) {
+    if (removed.has(v)) continue;
+    const list = [...n], p = pos.get(v);
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = pos.get(list[i]), b = pos.get(list[j]);
+      if (offLine(p, a, b) < 0.004) {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        pos.set(v, [p[0] - (b[1] - a[1]) / len * 0.012, p[1] + (b[0] - a[0]) / len * 0.012]);
+      }
+    }
+  }
+  const regions = [];
+  for (const [color, m] of edges) {
+    const loops = [];
+    for (const start of m.keys()) {
+      while (m.get(start).length) {
+        const ids = [start];
+        let cur = m.get(start).pop();
+        while (cur !== start) { ids.push(cur); cur = m.get(cur).pop(); }
+        const pts = ids.filter((v) => !removed.has(v)).map((v) => pos.get(v));
+        if (pts.length >= 3) loops.push(pts);
+      }
+    }
+    const outers = loops.filter((l) => signedArea(l) > 0)
+      .map((outer) => ({ color, outer, holes: [], area: signedArea(outer) }))
+      .sort((a, b) => a.area - b.area);
+    for (const hole of loops.filter((l) => signedArea(l) < 0)) {
+      const mx = (hole[0][0] + hole[1][0]) / 2, my = (hole[0][1] + hole[1][1]) / 2;
+      const nx = hole[1][1] - hole[0][1], ny = hole[0][0] - hole[1][0];
+      const nl = Math.hypot(nx, ny) || 1;
+      // probe just on the solid side of the hole edge
+      const probe = [[mx + nx / nl * 0.05, my + ny / nl * 0.05], [mx - nx / nl * 0.05, my - ny / nl * 0.05]];
+      const owner = outers.find((o) => -signedArea(hole) < o.area &&
+        (pointInPolygon(probe[0][0], probe[0][1], o.outer) && pointInPolygon(probe[1][0], probe[1][1], o.outer)));
+      if (owner) owner.holes.push(hole);
+    }
+    regions.push(...outers);
+  }
+  return regions;
+}
+function triangulator() {
+  const T = typeof THREE !== "undefined" ? THREE : null;
+  return T && T.ShapeUtils ? (outer, holes) => {
+    const v = (p) => new T.Vector2(p[0], p[1]);
+    return T.ShapeUtils.triangulateShape(outer.map(v), holes.map((h) => h.map(v)));
+  } : null;
+}
+// replace zero-area triangles by flipping the shared long edge
+function flipSlivers(pts, trisIn) {
+  const area = ([a, b, c]) => Math.abs((pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) -
+    (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]));
+  const len = (a, b) => Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]);
+  // ear cutting keeps one winding for all faces; a sliver's own sign is
+  // meaningless, so take the direction from the total signed area
+  const signed = ([a, b, c]) => (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) -
+    (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]);
+  const cw = trisIn.reduce((sum, t) => sum + signed(t), 0) < 0;
+  const tris = trisIn.map(([a, b, c]) => (cw ? [a, c, b] : [a, b, c]));
+  const owner = new Map();
+  const put = (i) => { const t = tris[i]; for (let k = 0; k < 3; k++) owner.set(t[k] + ":" + t[(k + 1) % 3], i); };
+  tris.forEach((_, i) => put(i));
+  let guard = tris.length * 4;
+  const queue = tris.map((_, i) => i);
+  while (queue.length && guard-- > 0) {
+    const i = queue.pop(), t = tris[i];
+    if (area(t) > 1e-7) continue;
+    let k = 0;
+    for (let j = 1; j < 3; j++) if (len(t[j], t[(j + 1) % 3]) > len(t[k], t[(k + 1) % 3])) k = j;
+    const a = t[k], c = t[(k + 1) % 3], b = t[(k + 2) % 3];
+    const n = owner.get(c + ":" + a);
+    if (n === undefined) continue;
+    const d = tris[n].find((v) => v !== a && v !== c);
+    for (const x of [i, n]) for (let j = 0; j < 3; j++) owner.delete(tris[x][j] + ":" + tris[x][(j + 1) % 3]);
+    tris[i] = [a, d, b]; tris[n] = [b, d, c];
+    put(i); put(n);
+    queue.push(i, n);
+  }
+  return tris;
+}
+function addPolySolid(out, outer, holes, z0, z1, tris) {
+  const all = outer.concat(...holes);
+  for (const [a, b, c] of flipSlivers(all, tris)) {
+    const p = all[a], q = all[b], r = all[c];
+    tri(out, [p[0], p[1], z1], [q[0], q[1], z1], [r[0], r[1], z1]);
+    tri(out, [p[0], p[1], z0], [r[0], r[1], z0], [q[0], q[1], z0]);
+  }
+  for (const loop of [outer, ...holes]) {
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i], b = loop[(i + 1) % loop.length];
+      quad(out, [a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]);
+    }
+  }
+}
+// one mesh per palette color of a grid laid over width x depth
+function colorMeshes(grid, width, depth, zFor, offsetX, mirror) {
+  const { w, h, cells, palette } = grid;
+  const cw = width / w, ch = depth / h;
+  const tri2d = triangulator();
+  const meshes = palette.map(() => []);
+  if (!tri2d) { // without three.js (tests): rectangle prisms
+    palette.forEach((_, ci) => {
+      const [z0, z1] = zFor(ci);
+      for (const r of mergeRects(cells, w, h, ci)) {
+        const x = mirror ? width / 2 - (r.x + r.rw) * cw : -width / 2 + r.x * cw;
+        addBox(meshes[ci], x + offsetX, depth / 2 - (r.y + r.rh) * ch, z0, r.rw * cw, r.rh * ch, z1 - z0);
+      }
+    });
+    return meshes;
+  }
+  const map = ([x, y]) => [(mirror ? width / 2 - x * cw : -width / 2 + x * cw) + offsetX, depth / 2 - y * ch];
+  const orient = (loop, sign) => (Math.sign(signedArea(loop)) === sign ? loop : loop.slice().reverse());
+  for (const region of traceRegions(cells, w, h)) {
+    const outer = orient(region.outer.map(map), 1);
+    const holes = region.holes.map((l) => orient(l.map(map), -1));
+    const [z0, z1] = zFor(region.color);
+    addPolySolid(meshes[region.color], outer, holes, z0, z1, tri2d(outer, holes));
+  }
+  return meshes;
+}
+// body outline that follows the artwork silhouette (shape "outline")
+function artworkOutline(grid, width, depth) {
+  const { w, h, cells } = grid;
+  const pts = [];
+  const cw = width / w, ch = depth / h;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (cells[y * w + x] < 0) continue;
+    pts.push([-width / 2 + (x + 0.5) * cw, depth / 2 - (y + 0.5) * ch]);
+  }
+  const N = 144, r = new Array(N).fill(12);
+  for (const [x, y] of pts) {
+    const d = Math.hypot(x, y) + 2.4;
+    const a = (Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2);
+    const spread = Math.min(N / 2, Math.ceil(Math.atan2(2.4, Math.hypot(x, y)) / (Math.PI * 2) * N));
+    const k = Math.round(a / (Math.PI * 2) * N);
+    for (let i = -spread; i <= spread; i++) {
+      const j = (k + i + N) % N;
+      r[j] = Math.max(r[j], d * Math.cos(i / N * Math.PI * 2));
+    }
+  }
+  const soft = r.map((v, i) => Math.max(v, (r[(i + N - 2) % N] + r[(i + N - 1) % N] + v + r[(i + 1) % N] + r[(i + 2) % N]) / 5));
+  return soft.map((v, i) => polar(v, i / N * Math.PI * 2));
+}
+
+// ---------- Cherry MX dimensions ----------
+const MX = {
+  socket: 14, plateTop: 9.7, floor: 1.2,
+  cavity: 17, cavityDepth: 4.6, capTop: 1.8, clearance: 0.4, wall: 1.8,
+  restAbovePlate: 6.6,                    // cap rim sits at housing top
+  bossR: 2.8, crossLen: 4.15, crossArm: 1.5,
+};
+MX.capHeight = MX.cavityDepth + MX.capTop;
+function crossPoints(len, arm) {
+  const a = len / 2, t = arm / 2;
+  return [[t, t], [t, a], [-t, a], [-t, t], [-a, t], [-a, -t],
+    [-t, -t], [-t, -a], [t, -a], [t, -t], [a, -t], [a, t]];
+}
+// cap centered at origin with rim at z0 (switch cavity faces down)
+function addMxCap(out, pts, z0, fit) {
+  const mid = z0 + MX.cavityDepth;
+  addStarRing(out, pts, squarePts(MX.cavity), z0, mid);
+  addStarRing(out, circlePts(MX.bossR), crossPoints(MX.crossLen * fit, MX.crossArm * fit), z0, mid);
+  addStarPrism(out, pts, mid, z0 + MX.capHeight);
+}
+// recognizable Cherry MX switch for the preview; plate = top of the deck
+function switchObjects(plate) {
+  const lower = [], upper = [], stem = [], pins = [];
+  addBox(lower, -6.95, -6.95, plate - 5, 13.9, 13.9, 5);
+  addBox(lower, -7.8, -7.8, plate, 15.6, 15.6, 1);
+  addBox(upper, -7.2, -7.2, plate + 1, 14.4, 14.4, 2.6);
+  addBox(upper, -5.6, -5.6, plate + 3.6, 11.2, 11.2, 3);
+  addBox(stem, -2.05, -0.6, plate + 6.6, 4.1, 1.2, 3.6);
+  addBox(stem, -0.65, -2.05, plate + 6.6, 1.3, 4.1, 3.6);
+  addBox(pins, -4.1, 2.2, plate - 8.3, 1, 1, 3.3);
+  addBox(pins, 2.2, 4.4, plate - 8.3, 1, 1, 3.3);
+  return [
+    { name: "mx_housing", color: "#2b2f36", triangles: lower, group: "switch" },
+    { name: "mx_top", color: "#59616f", triangles: upper, group: "switch" },
+    { name: "mx_stem", color: "#c8323a", triangles: stem, group: "switch" },
+    { name: "mx_pins", color: "#c9a227", triangles: pins, group: "switch" },
+  ];
 }
 
 // ---------- build the full model ----------
-// o: {mode, grid, widthMm, thickness, pixelHeight, mxSocket, keychain,
-//     bodyColor, cap, capColor, shape, baseColor, shapePoints}
-// Returns [{name, color, triangles}] in mm, body centered at origin,
-// bottom at z=0. Cap is placed beside the body (print layout) when
-// o.capLayout === "print", or floating above it when "preview".
-function buildModel(o) {
-  const objects = [];
+// Returns [{name, color, group, triangles}] in mm. capLayout: "print"
+// (cap beside body, both on the bed), "preview" (assembled) or "exploded".
+function layoutInfo(o) {
   const width = mClamp(o.widthMm || 48, 28, 90);
+  const depth = mClamp(o.depthMm || width, 24, 90);
   const thick = mClamp(o.thickness || 5, 3, 9);
-  const ph = mClamp(o.pixelHeight || 2, 0.8, 4);
-  let depth = mClamp(o.depthMm || width, 24, 90);
-
-  // artwork color regions (grid), clipped by the caller to body+socket
   const grid = o.grid && o.grid.palette && o.grid.palette.length ? o.grid : null;
-  if (grid && !o.depthMm) depth = mClamp(width * grid.h / grid.w, 24, 90);
-
-  const body = [];
-  const bodyPts = o.bodyShapePoints || null;
+  let pts = o.bodyShapePoints;
+  if (o.bodyFromArtwork) pts = grid ? artworkOutline(grid, width, depth) : null;
+  if (!pts) pts = roundedRectPoints(width, depth, Math.min(width, depth) * 0.22);
+  const housing = !!(o.cap && o.mxSocket);
   const socket = mClamp(o.socketSize || MX.socket, 13.4, 15);
-  const socketRot = (o.socketRotation || 0) * Math.PI / 180;
-  const socketHolePts = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, y]) => {
-    const px = x * socket / 2, py = y * socket / 2;
-    return [px * Math.cos(socketRot) - py * Math.sin(socketRot),
-      px * Math.sin(socketRot) + py * Math.cos(socketRot)];
-  });
-  if (o.bodyFromArtwork && grid) {
-    // body follows the artwork silhouette, dilated by ~2 cells
-    const { w, h, cells } = grid;
-    const cell = width / w, cellD = depth / h;
-    const mask = new Array(w * h).fill(-1);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      if (cells[y * w + x] < 0) continue;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const cx = -width / 2 + (nx + 0.5) * cell;
-        const cy = depth / 2 - (ny + 0.5) * cellD;
-        if (o.mxSocket && Math.abs(cx) < socket / 2 && Math.abs(cy) < socket / 2) continue;
-        mask[ny * w + nx] = 0;
-      }
-    }
-    for (const r of mergeRects(mask, w, h, 0)) {
-      addBox(body, -width / 2 + r.x * cell, depth / 2 - (r.y + r.rh) * cellD,
-        0, r.rw * cell, r.rh * cellD, thick);
-    }
-    if (!body.length) addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
-  } else if (bodyPts) {
-    let ok = false;
-    if (o.mxSocket) {
-      const trial = [];
-      ok = addPrismWithRectHole(trial, bodyPts, socket / 2, socket / 2, 0, thick, socketHolePts);
-      if (ok) body.push(...trial);
-    }
-    if (!ok) {
-      if (o.mxSocket) addCellBody(body, bodyPts, width, depth, thick, true);
-      else addPrism(body, bodyPts, 0, thick);
-    }
-  } else if (o.mxSocket) {
-    addFrame(body, width, depth, socket, socket, 0, thick);
-  } else {
-    addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
+  const rot = (o.socketRotation || 0) * Math.PI / 180;
+  let capPts = o.cap ? unionStar(pts, squarePts(MX.cavity + 3)) : pts;
+  let outer = pts, inner = null;
+  if (housing) {
+    inner = padOutline(capPts, MX.clearance);
+    outer = padOutline(capPts, MX.clearance + MX.wall);
   }
-  if ((o.hollow || o.rimHeight > 0) && o.bodyOutlinePoints && !o.bodyFromArtwork) {
-    const outer = o.bodyOutlinePoints;
-    const inner = outer.map(([x, y]) => [x * (width - 5) / width, y * (depth - 5) / depth]);
+  const wallTop = housing ? MX.plateTop + thick + 5 + mClamp(o.rimHeight || 0, 0, 3) : thick;
+  return { width, depth, thick, grid, pts, capPts, outer, inner, housing, socket, rot, wallTop,
+    size: extents(outer) };
+}
+function buildModel(o) {
+  const L = layoutInfo(o);
+  const { width, depth, thick, grid, outer, inner, capPts, housing, socket, rot, wallTop } = L;
+  const ph = mClamp(o.pixelHeight || 2, 0.8, 4);
+  const layout = o.capLayout || "print";
+  const objects = [];
+  const bodyColor = o.bodyColor || o.baseColor || "#2563eb";
+  const body = [];
+  const hole = squarePts(socket, rot);
+  if (housing) {
+    addStarPrism(body, outer, 0, MX.floor);
     if (o.hollow) {
-      const topT = Math.min(2.2, thick * 0.45);
-      const walls = [];
-      if (addPrismRing(walls, outer, inner, 0, thick - topT)) {
-        const top = [];
-        let okTop = false;
-        if (o.mxSocket) {
-          okTop = addPrismWithRectHole(top, outer, socket / 2, socket / 2,
-            thick - topT, thick, socketHolePts);
-        }
-        if (!okTop) { top.length = 0; addPrism(top, outer, thick - topT, thick); }
-        body.length = 0;
-        body.push(...walls, ...top);
-      }
-    }
-    if (o.rimHeight > 0) {
-      const rimInner = outer.map(([x, y]) => [x * (width - 4) / width, y * (depth - 4) / depth]);
-      addPrismRing(body, outer, rimInner, thick, thick + mClamp(o.rimHeight, 0, 4));
+      addStarRing(body, outer, inner, MX.floor, MX.plateTop);
+      addStarRing(body, squarePts(socket + 3, rot), hole, MX.floor, MX.plateTop);
+    } else addStarRing(body, outer, hole, MX.floor, MX.plateTop);
+    addStarRing(body, outer, inner, MX.plateTop, wallTop);
+  } else {
+    if (o.mxSocket) addStarRing(body, outer, hole, 0, thick);
+    else addStarPrism(body, outer, 0, thick);
+    if (o.rimHeight > 0 && !o.cap) {
+      addStarRing(body, outer, padOutline(outer, -2), thick, thick + mClamp(o.rimHeight, 0, 3));
     }
   }
   if (o.keychain) {
-    const pos = o.keychainPos || "top";
+    const e = L.size;
     const ring = {
-      top: [0, depth / 2 + 2.5], bottom: [0, -depth / 2 - 2.5],
-      right: [width / 2 + 2.5, 0], left: [-width / 2 - 2.5, 0],
-    }[pos] || [0, depth / 2 + 2.5];
-    addRing(body, ring[0], ring[1],
-      o.keychainStyle === "ring" ? (o.keychainSize || 7) : 5.5,
-      o.keychainStyle === "ring" ? (o.keychainSize || 7) - 2.2 : 2.4, 0, thick);
+      top: [0, e.maxY + 2.5], bottom: [0, e.minY - 2.5],
+      right: [e.maxX + 2.5, 0], left: [e.minX - 2.5, 0],
+    }[o.keychainPos || "top"];
+    const big = o.keychainStyle === "ring" ? (o.keychainSize || 7) : 5.5;
+    addRing(body, ring[0], ring[1], big, o.keychainStyle === "ring" ? big - 2.2 : 2.4, 0, Math.min(thick, 6));
   }
-  objects.push({
-    name: "body",
-    color: o.bodyColor || o.baseColor || "#2563eb",
-    triangles: body,
-  });
+  objects.push({ name: "body", color: bodyColor, triangles: body, group: "body" });
 
-  // Assembly layout (preview/exploded): body at the bottom, MX switch
-  // in/above the socket, a full-size cap plate following the body
-  // outline, and the artwork sitting exactly on the cap top at the
-  // same XY positions as the 2D editor. Exploded only lifts each
-  // layer vertically; scale and XY alignment never change, and all
-  // artwork colors share one layer height so the design stays whole.
-  // Print layout keeps artwork on the body and the cap beside it.
-  const plateT = 3;
-  const capPts = o.capShapePoints || o.bodyOutlinePoints ||
-    roundedRectPoints(width, depth, Math.min(4, width * 0.18));
-  const capBottomZ = o.capLayout === "exploded" ? thick + 26
-    : o.capLayout === "preview" ? thick + 6.5 : 0;
-  const capTopZ = capBottomZ + plateT;
-  const artBaseZ = !o.cap ? thick
-    : o.capLayout === "exploded" ? capTopZ + 12
-    : o.capLayout === "preview" ? capTopZ
-    : thick;
-  if (grid) {
-    const { w, h, cells, palette } = grid;
-    const cell = width / w;
-    const cellD = depth / h;
-    palette.forEach((hex, ci) => {
-      const tris = [];
-      let z0 = artBaseZ, height = ph;
-      if (o.relief === "engraved") { z0 = artBaseZ - ph; }
-      if (o.relief === "stepped") height = ph * (0.55 + 0.45 * (ci + 1) / Math.max(1, palette.length));
-      for (const r of mergeRects(cells, w, h, ci)) {
-        addBox(tris,
-          -width / 2 + r.x * cell,
-          depth / 2 - (r.y + r.rh) * cellD,
-          z0, r.rw * cell, r.rh * cellD, height);
-      }
-      if (tris.length) objects.push({ name: "color_" + (ci + 1), color: hex, triangles: tris });
-    });
+  // where the cap sits
+  const beside = L.size.maxX - extents(capPts).minX + 8;
+  let capX = 0, capZ = 0, capH = 0, plate = housing ? MX.plateTop : thick;
+  if (o.cap) {
+    capH = o.mxSocket ? MX.capHeight : 3;
+    if (layout === "print") capX = beside;
+    else if (!o.mxSocket) capZ = thick + (layout === "exploded" ? 16 : 0);
+    else if (layout === "exploded") { plate = wallTop + 17; capZ = plate + 22; }
+    else capZ = plate + MX.restAbovePlate;
   }
-
+  let artBase = o.cap ? capZ + capH : thick;
+  if (layout === "exploded") artBase += o.cap ? 10 : 18;
   if (o.cap) {
     const tris = [];
-    if (o.capLayout === "preview" || o.capLayout === "exploded") {
-      addShapedCap(tris, capPts, 0, 0, capBottomZ, plateT, o.stemScale || 1, -1);
-    } else {
-      const cx = width / 2 + width / 2 + 6;
-      addShapedCap(tris, capPts, cx, 0, 0, plateT, o.stemScale || 1, 1);
-    }
-    objects.push({ name: "cap", color: o.capColor || o.bodyColor || "#ffb020", triangles: tris });
+    if (o.mxSocket) addMxCap(tris, capPts, capZ, o.stemScale || 1);
+    else addStarPrism(tris, capPts, capZ, capZ + capH);
+    const placed = capX ? tris.map((t) => t.map(([x, y, z]) => [x + capX, y, z])) : tris;
+    objects.push({ name: "cap", color: o.capColor || bodyColor, triangles: placed, group: "cap" });
   }
-
-  if (o.showSwitch && o.capLayout !== "print") {
-    // assembled: switch sits in the socket, stem up toward the cap.
-    // exploded: switch layer between body and cap, same XY/scale.
-    const zBase = o.capLayout === "exploded" ? thick + 8 : thick - 4.2; // stem meets cap underside
-    objects.push(...switchObjects(0, 0, zBase, o.capLayout === "exploded" ? undefined : 0));
+  if (grid) {
+    const lift = layout === "print" ? 0 : 0.02;
+    const n = grid.palette.length;
+    const zFor = (ci) => {
+      if (o.relief === "engraved") return [artBase - Math.min(ph, 1.6) + lift, artBase + lift];
+      const height = o.relief === "stepped" ? ph * (0.55 + 0.45 * (ci + 1) / n) : ph;
+      return [artBase, artBase + height];
+    };
+    colorMeshes(grid, width, depth, zFor, capX, false).forEach((tris, ci) => {
+      if (tris.length) objects.push({ name: "color_" + (ci + 1), color: grid.palette[ci], triangles: tris, group: o.cap ? "cap" : "body" });
+    });
   }
+  if (o.showSwitch && o.mxSocket && layout !== "print") objects.push(...switchObjects(plate));
   if (o.bottomGrid && o.bottomGrid.palette && o.bottomGrid.palette.length) {
-    const bg = o.bottomGrid;
-    const cell = width / bg.w, cellD = depth / bg.h;
-    bg.palette.forEach((hex, ci) => {
-      const tris = [];
-      for (const r of mergeRects(bg.cells, bg.w, bg.h, ci)) {
-        // mirrored in x so it reads correctly from below
-        addBox(tris,
-          width / 2 - (r.x + r.rw) * cell,
-          depth / 2 - (r.y + r.rh) * cellD,
-          -ph, r.rw * cell, r.rh * cellD, ph);
-      }
-      if (tris.length) objects.push({ name: "bottom_" + (ci + 1), color: hex, triangles: tris });
+    // inlaid into the first 0.6 mm of the floor, mirrored to read from below
+    const bg = o.bottomGrid, z0 = layout === "print" ? 0 : -0.02;
+    colorMeshes(bg, width, depth, () => [z0, z0 + 0.6], 0, true).forEach((tris, ci) => {
+      if (tris.length) objects.push({ name: "bottom_" + (ci + 1), color: bg.palette[ci], triangles: tris, group: "body" });
     });
   }
   return objects;
 }
-
 // ---------- mesh validation ----------
 function validateMesh(objects) {
   const report = [];
@@ -595,33 +641,51 @@ function xmlEscape(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
+// shared vertex list for one mesh
+function indexMesh(triangles) {
+  const vmap = new Map(), verts = [], faces = [];
+  for (const t of triangles) {
+    faces.push(t.map((p) => {
+      const k = p.map((v) => v.toFixed(4)).join(",");
+      if (!vmap.has(k)) { vmap.set(k, verts.length); verts.push(p); }
+      return vmap.get(k);
+    }));
+  }
+  return { verts, faces };
+}
+// Two objects (body, cap), each an assembly with one part per color, so
+// the parts never fall apart on the plate. Equal colors share a filament.
 function generate3mf(objects, title = "Clicker") {
   const enc = new TextEncoder();
   const f3 = (v) => Number(v.toFixed(4));
+  const parts = objects.filter((o) => o.group !== "switch" && o.triangles.length);
+  const colors = [...new Set(parts.map((o) => o.color.toUpperCase()))];
   let resources = `  <basematerials id="1">\n`;
-  objects.forEach((o) => {
-    resources += `    <base name="${xmlEscape(o.name)}" displaycolor="${o.color.toUpperCase()}FF"/>\n`;
-  });
+  colors.forEach((c, i) => { resources += `    <base name="filament_${i + 1}" displaycolor="${c}FF"/>\n`; });
   resources += `  </basematerials>\n`;
-  let build = "";
-  objects.forEach((o, oi) => {
-    const id = oi + 2;
-    const vmap = new Map(), verts = [], tris = [];
-    for (const t of o.triangles) {
-      const idx = t.map((p) => {
-        const k = p.map((v) => v.toFixed(4)).join(",");
-        if (!vmap.has(k)) { vmap.set(k, verts.length); verts.push(p); }
-        return vmap.get(k);
-      });
-      tris.push(idx);
-    }
-    resources += `  <object id="${id}" name="${xmlEscape(o.name)}" pid="1" pindex="${oi}" type="model">\n    <mesh>\n      <vertices>\n`;
+  parts.forEach((o, i) => {
+    const { verts, faces } = indexMesh(o.triangles);
+    resources += `  <object id="${i + 2}" name="${xmlEscape(o.name)}" pid="1" pindex="${colors.indexOf(o.color.toUpperCase())}" type="model">\n    <mesh>\n      <vertices>\n`;
     for (const [x, y, z] of verts) resources += `        <vertex x="${f3(x)}" y="${f3(y)}" z="${f3(z)}"/>\n`;
     resources += `      </vertices>\n      <triangles>\n`;
-    for (const [a, b, c] of tris) resources += `        <triangle v1="${a}" v2="${b}" v3="${c}"/>\n`;
+    for (const [a, b, c] of faces) resources += `        <triangle v1="${a}" v2="${b}" v3="${c}"/>\n`;
     resources += `      </triangles>\n    </mesh>\n  </object>\n`;
-    build += `    <item objectid="${id}"/>\n`;
   });
+  const groups = [...new Set(parts.map((o) => o.group || "body"))];
+  let build = "", config = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n`;
+  const extruder = (o) => colors.indexOf(o.color.toUpperCase()) + 1;
+  groups.forEach((g, gi) => {
+    const id = parts.length + 2 + gi;
+    const members = parts.map((o, i) => [o, i + 2]).filter(([o]) => (o.group || "body") === g);
+    resources += `  <object id="${id}" name="${g}" type="model">\n    <components>\n` +
+      members.map(([, pid]) => `      <component objectid="${pid}"/>\n`).join("") +
+      `    </components>\n  </object>\n`;
+    build += `    <item objectid="${id}"/>\n`;
+    config += `  <object id="${id}">\n    <metadata key="name" value="${g}"/>\n    <metadata key="extruder" value="${extruder(members[0][0])}"/>\n` +
+      members.map(([o, pid]) => `    <part id="${pid}" subtype="normal_part">\n      <metadata key="name" value="${xmlEscape(o.name)}"/>\n      <metadata key="extruder" value="${extruder(o)}"/>\n    </part>\n`).join("") +
+      `  </object>\n`;
+  });
+  config += `</config>\n`;
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
   <metadata name="Title">${xmlEscape(title)}</metadata>
@@ -632,12 +696,6 @@ ${resources}  </resources>
 ${build}  </build>
 </model>
 `;
-  // Bambu Studio / Orca extruder assignment, one extruder per object
-  let config = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n`;
-  objects.forEach((o, oi) => {
-    config += `  <object id="${oi + 2}">\n    <metadata key="name" value="${xmlEscape(o.name)}"/>\n    <metadata key="extruder" value="${oi + 1}"/>\n  </object>\n`;
-  });
-  config += `</config>\n`;
   const contentTypes = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -658,36 +716,23 @@ ${build}  </build>
   ]);
 }
 
-// OpenSCAD for cap + stem (appended to the main scad when cap is on)
-function capScad(o) {
-  const width = mClamp(o.widthMm || 48, 28, 90);
-  const depth = mClamp(o.depthMm || width, 24, 90);
-  const capW = width.toFixed(2);
-  const capD = depth.toFixed(2);
-  return `
-// Cap with Cherry MX stem cross (print beside the body, stem up).
-module cap_plate() {
-  linear_extrude(height = 3)
-    offset(r = 4) square([${capW} - 8, ${capD} - 8], center = true);
-}
-module cap_stem() {
-  linear_extrude(height = ${MX.stemLength})
-    polygon(points = ${JSON.stringify(stemCrossPoints().map(([x, y]) =>
-      [Number(x.toFixed(3)), Number(y.toFixed(3))]))});
-}
-color("${o.capColor || "#ffb020"}")
-  translate([${(width / 2 + Number(capW) / 2 + 6).toFixed(2)}, 0, 0]) {
-    cap_plate();
-    translate([0, 0, 2.99]) cap_stem();
+// OpenSCAD: exactly the exported geometry, one module per part
+function generateScad(objects) {
+  const n = (v) => Number(v.toFixed(3));
+  let s = "// Clicker Generator: one module per color part, millimeters.\n";
+  const names = [];
+  for (const o of objects.filter((x) => x.group !== "switch" && x.triangles.length)) {
+    const { verts, faces } = indexMesh(o.triangles);
+    s += `\nmodule ${o.name}() { // ${o.color}\n  color("${o.color}") polyhedron(convexity = 10,\n    points = [${verts.map((v) => `[${v.map(n).join(",")}]`).join(",")}],\n    faces = [${faces.map(([a, b, c]) => `[${a},${c},${b}]`).join(",")}]);\n}\n`;
+    names.push(o.name);
   }
-`;
+  return s + "\n" + names.map((x) => x + "();").join("\n") + "\n";
 }
 
 const MeshEngine = {
-  MX, addBox, addPrism, addPrismWithRectHole, addCellBody, pointInPolygon,
-  addFrame, addRing, addCap, addShapedCap, addSwitch, switchObjects, addPrismRing, mergeRects,
-  stemCrossPoints, addStemCross, roundedRectPoints, buildModel, validateMesh,
-  crc32, zipStored, generate3mf, capScad,
+  MX, addBox, addRing, addStarRing, addStarPrism, unionStar, pointInPolygon,
+  switchObjects, mergeRects, traceRegions, artworkOutline, roundedRectPoints,
+  layoutInfo, buildModel, validateMesh, crc32, zipStored, generate3mf, generateScad,
 };
 if (typeof module !== "undefined" && module.exports) module.exports = MeshEngine;
 if (typeof window !== "undefined") window.MeshEngine = MeshEngine;
