@@ -8,12 +8,20 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="קליקרים">
+<link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.svg">
 <script>
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 12;
+window.APP_VERSION = 13;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -22,13 +30,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
 };
 (function () {
   try {
-    // No service worker is used by this site. If an old one is somehow
-    // registered for this origin it could serve a stale index forever,
-    // so unregister any registration and drop Cache Storage entries.
-    if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
-      navigator.serviceWorker.getRegistrations().then(function (regs) {
-        regs.forEach(function (r) { r.unregister(); });
-      }).catch(function () {});
     }
     if (window.caches && caches.keys) {
       caches.keys().then(function (keys) {
@@ -58,9 +59,10 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <span class="brand-mark" aria-hidden="true">C</span>
     <div>
       <h1>מחולל קליקרים</h1>
-      <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 12</span></p>
+      <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 13</span></p>
     </div>
   </div>
+  <button id="installBtn" class="primary" hidden>התקן את האפליקציה</button>
   <nav class="toolbar desktop-only" aria-label="כלים">
     <button id="undoBtn" title="בטל (Ctrl+Z)">↩בטל</button>
     <button id="redoBtn" title="בצע שוב (Ctrl+Y)">↪שוב</button>
@@ -77,6 +79,8 @@ window.versionDecision = function (running, remote, alreadyTried) {
 </header>
 
 <p class="phone-note phone-only">גרסת טלפון מקוצרת: מעלים תמונה ורואים איך זה ייראה.<br>לעריכה מלאה והדפסה פתחו במחשב.</p>
+
+<p class="phone-note" id="iosInstallHint" hidden>להתקנה באייפון: לחצו על כפתור השיתוף ואז "הוספה למסך הבית".</p>
 
 <main class="layout">
   <!-- icon rail (desktop) -->
@@ -529,10 +533,49 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </ul>
   <button id="helpClose" class="primary big">הבנתי</button>
 </dialog>
-<footer>נבנה על ידי ינאי · גרסה 12</footer>
+<footer>נבנה על ידי ינאי · גרסה 13</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=12"></script>
-<script src="preview3d.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="mesh.js?v=13"></script>
+<script src="preview3d.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script>
+"use strict";
+// PWA: register service worker + install prompt.
+(function () {
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+  var deferredPrompt = null;
+  var btn = document.getElementById("installBtn");
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (btn) btn.hidden = false;
+  });
+  if (btn) btn.addEventListener("click", function () {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function () {
+      deferredPrompt = null;
+      btn.hidden = true;
+    }).catch(function () {});
+  });
+  window.addEventListener("appinstalled", function () {
+    deferredPrompt = null;
+    if (btn) btn.hidden = true;
+    var hint = document.getElementById("iosInstallHint");
+    if (hint) hint.hidden = true;
+  });
+  // iOS Safari has no beforeinstallprompt: show manual instructions.
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (isIOS && !standalone) {
+    var hint = document.getElementById("iosInstallHint");
+    if (hint) hint.hidden = false;
+  }
+})();
+</script>
 </body>
 </html>
