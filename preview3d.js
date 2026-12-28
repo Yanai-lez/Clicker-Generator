@@ -1,10 +1,10 @@
 "use strict";
-// Clicker Generator v10 — original 3D preview. Renders the same mm meshes
+// Clicker Generator v11 — original 3D preview. Renders the same mm meshes
 // that get exported, on a build plate with soft shadows and matte plastic.
 // Drag = orbit (with inertia), wheel/pinch = zoom, right/two-finger = pan.
 (function () {
   let renderer = null, scene = null, camera = null, group = null;
-  let ready = false, failed = false, lastRadius = 0, raf = 0;
+  let ready = false, failed = false, lastRadius = 0, raf = 0, lastError = null;
   let plateGroup = null, plateSize = 256, cutOpen = false, extraObjects = [];
   let shadowPlane = null, keyLight = null;
   // current + goal camera state for smooth damping
@@ -23,10 +23,10 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
-      if (THREE.ACESFilmicToneMapping !== undefined) {
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.12;
-      }
+      // No filmic tone mapping: it washed the design colors out
+      // (red heart turned pink). Plain sRGB output + linear-converted
+      // material colors keep 3D colors faithful to the 2D design.
+      if (THREE.NoToneMapping !== undefined) renderer.toneMapping = THREE.NoToneMapping;
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(38, 1.25, 1, 3000);
       target = new THREE.Vector3(0, 0, 6);
@@ -55,9 +55,21 @@
       window.addEventListener("resize", draw);
       ready = true;
       return true;
-    } catch (e) { failed = true; return false; }
+    } catch (e) { failed = true; lastError = e; console.error("Preview3D init failed:", e); return false; }
   }
 
+
+  // A mesh material can be an ARRAY (the plate uses one material per
+  // face). Disposing it as a single material threw
+  // "m.material.map.dispose is not a function" on every 3D entry,
+  // because draw3d() calls setPlate() right after init() built a plate.
+  function disposeObject(root) {
+    root.traverse((m) => {
+      if (m.geometry) m.geometry.dispose();
+      const mats = Array.isArray(m.material) ? m.material : (m.material ? [m.material] : []);
+      for (const mat of mats) { if (mat.map) mat.map.dispose(); mat.dispose(); }
+    });
+  }
   function bindControls(canvas) {
     const pointers = new Map();
     let lastPinch = 0, lastMid = null, velT = 0, velP = 0;
@@ -126,19 +138,19 @@
     const c = document.createElement("canvas");
     c.width = c.height = 512;
     const x = c.getContext("2d");
-    x.fillStyle = "#8f959e"; x.fillRect(0, 0, 512, 512);
+    x.fillStyle = "#454b54"; x.fillRect(0, 0, 512, 512);
     // fine speckle like a textured PEI sheet
     for (let i = 0; i < 9000; i++) {
-      const g = 125 + Math.random() * 55;
+      const g = 58 + Math.random() * 34;
       x.fillStyle = "rgb(" + g + "," + (g + 4) + "," + (g + 10) + ")";
       x.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6);
     }
-    x.strokeStyle = "rgba(70,76,86,0.55)"; x.lineWidth = 1;
+    x.strokeStyle = "rgba(190,198,210,0.34)"; x.lineWidth = 1;
     for (let i = 0; i <= 512; i += 512 / 25.6) { // 10mm cells on a 256 plate
       x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke();
       x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke();
     }
-    x.strokeStyle = "rgba(55,60,70,0.8)"; x.lineWidth = 2;
+    x.strokeStyle = "rgba(215,222,232,0.75)"; x.lineWidth = 3;
     x.strokeRect(1, 1, 510, 510);
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = 8;
@@ -148,13 +160,13 @@
   function buildPlate() {
     if (!scene) return;
     if (plateGroup) {
-      plateGroup.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
+      disposeObject(plateGroup);
       scene.remove(plateGroup);
     }
     plateGroup = new THREE.Group();
-    const size = plateSize || 256, thick = 3;
-    const edge = new THREE.MeshStandardMaterial({ color: 0x565d68, roughness: 0.65, metalness: 0.25 });
-    const top = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.82, metalness: 0.08 });
+    const size = plateSize || 256, thick = 4;
+    const edge = new THREE.MeshStandardMaterial({ color: 0x2e333b, roughness: 0.6, metalness: 0.3 });
+    const top = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.78, metalness: 0.12 });
     const plate = new THREE.Mesh(
       new THREE.BoxGeometry(size, size, thick),
       [edge, edge, edge, edge, top, edge]);
@@ -165,8 +177,8 @@
     const sc = document.createElement("canvas"); sc.width = sc.height = 256;
     const sx = sc.getContext("2d");
     const grad = sx.createRadialGradient(128, 128, 10, 128, 128, 126);
-    grad.addColorStop(0, "rgba(20,26,38,0.42)");
-    grad.addColorStop(0.65, "rgba(20,26,38,0.20)");
+    grad.addColorStop(0, "rgba(10,14,22,0.55)");
+    grad.addColorStop(0.65, "rgba(10,14,22,0.28)");
     grad.addColorStop(1, "rgba(20,26,38,0)");
     sx.fillStyle = grad; sx.fillRect(0, 0, 256, 256);
     shadowPlane = new THREE.Mesh(
@@ -195,9 +207,11 @@
     const name = obj.name || "";
     const isMetal = name === "mx_pins";
     const isDark = name.indexOf("mx_") === 0;
+    const col = new THREE.Color(obj.color);
+    if (col.convertSRGBToLinear) col.convertSRGBToLinear();
     return new THREE.MeshStandardMaterial({
-      color: new THREE.Color(obj.color),
-      roughness: isMetal ? 0.32 : isDark ? 0.48 : 0.42,
+      color: col,
+      roughness: isMetal ? 0.3 : isDark ? 0.45 : 0.36,
       metalness: isMetal ? 0.85 : 0.0,
       flatShading: true,
     });
@@ -206,9 +220,7 @@
   function setModel(objects, fitMm) {
     if (!ready) return;
     while (group.children.length) {
-      const m = group.children.pop();
-      if (m.geometry) m.geometry.dispose();
-      if (m.material) m.material.dispose();
+      disposeObject(group.children.pop());
     }
     for (const obj of [...objects, ...extraObjects]) {
       const pos = [];
@@ -231,7 +243,13 @@
         } catch (_) {}
       }
     }
-    const box = new THREE.Box3().setFromObject(group);
+    // Sit the model ON the plate: lowest point exactly at z=0
+    // (exploded keeps its base on the plate too).
+    let box = new THREE.Box3().setFromObject(group);
+    if (!box.isEmpty() && Math.abs(box.min.z) > 0.001) {
+      group.position.z -= box.min.z;
+      box = new THREE.Box3().setFromObject(group);
+    }
     if (!box.isEmpty()) {
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
@@ -240,11 +258,11 @@
       const vFov = camera.fov * Math.PI / 180;
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect || 1, 0.6));
       // frame model plus a generous slice of plate around it
-      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.62);
+      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.28);
       if (!lastRadius || Math.abs(radius - lastRadius) / lastRadius > 0.05) goal.dist = fitDist;
       lastRadius = radius;
       if (shadowPlane) {
-        const s = Math.max(size.x, size.y) * 1.9;
+        const s = Math.max(size.x, size.y) * 1.65;
         shadowPlane.scale.set(s / 90, s / 90, 1);
         shadowPlane.position.x = center.x; shadowPlane.position.y = center.y;
       }
@@ -293,5 +311,5 @@
     kick();
   }
 
-  window.Preview3D = { init, setModel, draw, resetView, setPlate, setCut, setExtraObjects, isReady: () => ready, hasFailed: () => failed };
+  window.Preview3D = { init, setModel, draw, resetView, setPlate, setCut, setExtraObjects, isReady: () => ready, hasFailed: () => failed, lastError: () => lastError };
 })();

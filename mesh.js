@@ -303,14 +303,15 @@ function addShapedCap(out, pts, cx, cy, zBottom, plateT, stemScale = 1, stemDir 
 }
 // recognizable Cherry MX switch for preview, as separate colored
 // objects: dark housing, lighter top shell, colored stem cross, pins.
-function switchObjects(cx, cy, zBase) {
+function switchObjects(cx, cy, zBase, pinBottom) {
   const housing = [], top = [], stem = [], pins = [];
   addBox(housing, cx - 7, cy - 7, zBase, 14, 14, 5);            // lower housing
   addBox(top, cx - 5.6, cy - 5.6, zBase + 5, 11.2, 11.2, 2.4);  // top shell
   addBox(top, cx - 4.2, cy - 4.2, zBase + 7.4, 8.4, 8.4, 0.9);  // stem collar
   addStemCross(stem, cx, cy, zBase + 7.6, MX.stemLength + 0.6);  // stem cross
-  addBox(pins, cx - 4.5, cy - 0.4, zBase - 3, 0.8, 0.8, 3);
-  addBox(pins, cx + 3.7, cy - 0.4, zBase - 3, 0.8, 0.8, 3);
+  const pb = pinBottom === undefined ? zBase - 3 : pinBottom;
+  addBox(pins, cx - 4.5, cy - 0.4, pb, 0.8, 0.8, Math.max(0.1, zBase - pb));
+  addBox(pins, cx + 3.7, cy - 0.4, pb, 0.8, 0.8, Math.max(0.1, zBase - pb));
   return [
     { name: "mx_housing", color: "#2b2f36", triangles: housing },
     { name: "mx_top", color: "#4b5563", triangles: top },
@@ -435,7 +436,7 @@ function buildModel(o) {
   const capPts = o.capShapePoints || o.bodyOutlinePoints ||
     roundedRectPoints(width, depth, Math.min(4, width * 0.18));
   const capBottomZ = o.capLayout === "exploded" ? thick + 26
-    : o.capLayout === "preview" ? thick + 11.5 : 0;
+    : o.capLayout === "preview" ? thick + 6.5 : 0;
   const capTopZ = capBottomZ + plateT;
   const artBaseZ = !o.cap ? thick
     : o.capLayout === "exploded" ? capTopZ + 12
@@ -474,8 +475,8 @@ function buildModel(o) {
   if (o.showSwitch && o.capLayout !== "print") {
     // assembled: switch sits in the socket, stem up toward the cap.
     // exploded: switch layer between body and cap, same XY/scale.
-    const zBase = o.capLayout === "exploded" ? thick + 8 : thick - 4.2;
-    objects.push(...switchObjects(0, 0, zBase));
+    const zBase = o.capLayout === "exploded" ? thick + 8 : thick - 4.2; // stem meets cap underside
+    objects.push(...switchObjects(0, 0, zBase, o.capLayout === "exploded" ? undefined : 0));
   }
   if (o.bottomGrid && o.bottomGrid.palette && o.bottomGrid.palette.length) {
     const bg = o.bottomGrid;

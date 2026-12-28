@@ -8,12 +8,12 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <script>
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 10;
+window.APP_VERSION = 11;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -22,6 +22,19 @@ window.versionDecision = function (running, remote, alreadyTried) {
 };
 (function () {
   try {
+    // No service worker is used by this site. If an old one is somehow
+    // registered for this origin it could serve a stale index forever,
+    // so unregister any registration and drop Cache Storage entries.
+    if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (r) { r.unregister(); });
+      }).catch(function () {});
+    }
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { caches.delete(k); });
+      }).catch(function () {});
+    }
     fetch("version.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
@@ -45,7 +58,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <span class="brand-mark" aria-hidden="true">C</span>
     <div>
       <h1>מחולל קליקרים</h1>
-      <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 10</span></p>
+      <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 11</span></p>
     </div>
   </div>
   <nav class="toolbar desktop-only" aria-label="כלים">
@@ -515,10 +528,10 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </ul>
   <button id="helpClose" class="primary big">הבנתי</button>
 </dialog>
-<footer>נבנה על ידי ינאי · גרסה 10</footer>
+<footer>נבנה על ידי ינאי · גרסה 11</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=10"></script>
-<script src="preview3d.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="mesh.js?v=11"></script>
+<script src="preview3d.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

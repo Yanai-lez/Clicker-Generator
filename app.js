@@ -453,7 +453,7 @@ function defaultState() {
     body: {
       shape: "rounded", width: 52, depth: 46, thickness: 5, artHeight: 1.6,
       color: "#ffffff", mx: true, keychain: false, keychainPos: "top",
-      cap: true, capColor: "#ffb020", lockSize: true, polygonSides: 6,
+      cap: true, capColor: "#ffffff", lockSize: true, polygonSides: 6,
       relief: "raised", socketSize: 14, stemScale: 100,
       bottomText: "", bottomColor: "#2563eb", bottomLogo: null,
       rimHeight: 0, hollow: false, socketRotation: 0, switchType: "mx",
@@ -1201,7 +1201,7 @@ if (typeof document !== "undefined") {
     const canvas = $("preview3d");
     let ok = false;
     try { ok = !!(window.Preview3D && window.MeshEngine && Preview3D.init(canvas)); }
-    catch (e) { ok = false; }
+    catch (e) { ok = false; console.error("3D init failed:", e); }
     if (!ok) {
       ui.view3d = false;
       status("התצוגה התלת־ממדית לא נטענה, מוצגת עריכה דו־ממדית.");
@@ -1215,8 +1215,9 @@ if (typeof document !== "undefined") {
         MeshEngine.buildModel(modelOptions(ui.exploded ? "exploded" : "preview")),
         state.body.width);
     } catch (e) {
+      console.error("3D preview failed:", e);
       ui.view3d = false;
-      status("התצוגה התלת־ממדית נכשלה, מוצגת עריכה דו־ממדית.");
+      status("התצוגה התלת־ממדית נכשלה (" + (e && e.message ? e.message : e) + "), מוצגת עריכה דו־ממדית.");
       return false;
     }
     return true;
