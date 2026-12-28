@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v5 — original 3D preview: renders the same mm triangle meshes that get
+// Clicker Generator v6 — original 3D preview: renders the same mm triangle meshes that get
 // exported, using Three.js from CDN. Drag = rotate, wheel/pinch = zoom,
 // two-finger drag / right-drag = pan. Falls back gracefully if the CDN
 // is unreachable (the 2D preview stays available).
@@ -7,12 +7,14 @@
   let renderer = null, scene = null, camera = null, group = null;
   let theta = 0.6, phi = 0.9, dist = 150, fitDist = 150, target = null;
   let ready = false, failed = false, lastRadius = 0;
+  let plateGroup = null, plateSize = 256, cutOpen = false, extraObjects = [];
 
   function init(canvas) {
     if (ready || failed) return ready;
     if (typeof THREE === "undefined") { failed = true; return false; }
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.localClippingEnabled = true;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(42, 1.25, 1, 2000);
@@ -27,6 +29,7 @@
       scene.add(fill);
       group = new THREE.Group();
       scene.add(group);
+      buildPlate();
       bindControls(canvas);
       ready = true;
       return true;
@@ -86,13 +89,50 @@
     target.z += dy * s;
   }
 
+  function buildPlate() {
+    if (!scene) return;
+    if (plateGroup) { scene.remove(plateGroup); }
+    plateGroup = new THREE.Group();
+    const size = plateSize;
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0xe8edf6, roughness: 0.9, metalness: 0.02,
+    });
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(size, size, 2), plateMat);
+    plate.position.z = -1.05;
+    plateGroup.add(plate);
+    const grid = new THREE.GridHelper(size, size / 10, 0xb9c6de, 0xd3ddef);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = 0.02;
+    if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.65; }
+    plateGroup.add(grid);
+    scene.add(plateGroup);
+  }
+  function setPlate(sizeMm) {
+    plateSize = sizeMm || 256;
+    if (ready) { buildPlate(); draw(); }
+  }
+  function setCut(open) {
+    cutOpen = !!open;
+    if (ready) { applyCut(); draw(); }
+  }
+  function applyCut() {
+    if (!group) return;
+    const plane = cutOpen ? [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)] : null;
+    group.traverse((m) => {
+      if (m.material) m.material.clippingPlanes = plane;
+    });
+  }
+  function setExtraObjects(objects) {
+    extraObjects = objects || [];
+  }
+
   function setModel(objects, fitMm) {
     if (!ready) return;
     while (group.children.length) {
       const m = group.children.pop();
       m.geometry.dispose(); m.material.dispose();
     }
-    for (const obj of objects) {
+    for (const obj of [...objects, ...extraObjects]) {
       const pos = [];
       for (const t of obj.triangles) for (const p of t) pos.push(p[0], p[1], p[2]);
       const geo = new THREE.BufferGeometry();
@@ -113,10 +153,11 @@
       const radius = Math.max(size.x, size.y, size.z) / 2 || (fitMm || 48) / 2;
       const vFov = camera.fov * Math.PI / 180;
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect || 1, 0.6));
-      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.08);
+      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.35);
       if (!lastRadius || Math.abs(radius - lastRadius) / lastRadius > 0.05) dist = fitDist;
       lastRadius = radius;
     } else if (fitMm) { fitDist = clampDist(fitMm * 2.2); dist = fitDist; }
+    applyCut();
     draw();
   }
 
@@ -142,5 +183,5 @@
 
   function resetView() { theta = 0.6; phi = 0.9; dist = fitDist; draw(); }
 
-  window.Preview3D = { init, setModel, draw, resetView, isReady: () => ready, hasFailed: () => failed };
+  window.Preview3D = { init, setModel, draw, resetView, setPlate, setCut, setExtraObjects, isReady: () => ready, hasFailed: () => failed };
 })();

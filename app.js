@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v5 — original code and design.
+// Clicker Generator v6 — original code and design.
 // Layered element editor (image/logo, presets, text, shapes, icons)
 // rasterized to a small color palette, then exported as multicolor
 // 3MF / STL / OpenSCAD using mesh.js. All geometry in millimeters.
@@ -145,6 +145,42 @@ const PRESETS = {
   note: { label: "🎵 תו", palette: ["#8b5cf6"], rows: [
     ".....XXXX", ".....X..X", ".....X...", ".....X...",
     ".....X...", "..XXXX...", ".XXXXXX..", "..XXXX..."] },
+  snowflake: { label: "❄️ פתית שלג", palette: ["#38bdf8"], rows: [
+    "X...X...X", ".X..X..X.", "..X.X.X..", "...XXX...",
+    "XXXXXXXXX", "...XXX...", "..X.X.X..", ".X..X..X."] },
+  pumpkin: { label: "🎃 דלעת", palette: ["#f97316", "#222222", "#22c55e"], rows: [
+    "....b....", "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX",
+    "XXXXXXXXX", "XooXXXooX", ".XoooooX.", "..XXXXX.."] },
+  tree: { label: "🎄 עץ", palette: ["#16a34a", "#f59e0b", "#8d6e63"], rows: [
+    "....o....", "...XXX...", "..XXXXX..", ".XXXXXXX.",
+    "XXXXXXXXX", "..XXXXX..", "....b....", "...bbb..."] },
+  egg: { label: "🥚 ביצה", palette: ["#ec4899", "#ffd23f", "#38bdf8"], rows: [
+    "...XXX...", "..XoXoX..", ".XXXXXXX.", "XbXbXbXbX",
+    "XXXXXXXXX", ".XoXoXoX.", "..XXXXX..", "...XXX..."] },
+  dreidel: { label: "🕎 סביבון", palette: ["#2563eb", "#ffd23f"], rows: [
+    "....X....", "...XXX...", ".XXXXXXX.", "XXoXXXoXX",
+    "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "....X...."] },
+  soccer: { label: "⚽ כדורגל", palette: ["#f8fafc", "#222222"], rows: [
+    "..XXXXX..", ".XXoXoXX.", "XoXXXXXoX", "XXXoooXXX",
+    "XoXXXXXoX", ".XXoXoXX.", "..XXXXX..", "........."] },
+  paw: { label: "🐾 כף רגל", palette: ["#8d6e63"], rows: [
+    ".XX...XX.", "XXX...XXX", ".XX...XX.", "XX.....XX",
+    "XXX...XXX", ".XXXXXXX.", "XXXXXXXXX", ".XXXXXXX."] },
+  butterfly: { label: "🦋 פרפר", palette: ["#8b5cf6", "#ec4899"], rows: [
+    "XX..X..XX", "XXX.X.XXX", "XoXXoXXoX", ".XXXXXXX.",
+    ".XXXXXXX.", "XoXXoXXoX", "XXX.X.XXX", "XX..X..XX"] },
+  sun: { label: "☀️ שמש", palette: ["#ffd23f", "#f97316"], rows: [
+    "X...X...X", ".X.XXX.X.", "..XoXoX..", "XXoooooXX",
+    "XXoooooXX", "..XoXoX..", ".X.XXX.X.", "X...X...X"] },
+  moon: { label: "🌙 ירח", palette: ["#ffd23f"], rows: [
+    "...XXXX..", "..XX.....", ".XX......", ".XX......",
+    ".XX......", "..XX.....", "...XXXX..", "........."] },
+};
+const PRESET_CATEGORIES = {
+  "הכול": null,
+  "חגים": ["snowflake", "pumpkin", "tree", "egg", "dreidel", "crown"],
+  "חמוד": ["heart", "smiley", "cat", "flower", "ghost", "mushroom", "paw", "butterfly"],
+  "סמלים": ["star", "bolt", "note", "dice", "rocket", "soccer", "sun", "moon"],
 };
 function presetCharIndex(ch) { return ch === "o" ? 1 : ch === "b" ? 2 : 0; }
 function presetGrid(name, targetW) {
@@ -161,12 +197,13 @@ function presetGrid(name, targetW) {
 
 // ---------- shapes & fonts ----------
 const BODY_SHAPES = [
-  ["rounded", "▢ מעוגל"], ["circle", "⭕ עיגול"], ["square", "⬜ ריבוע"],
-  ["hexagon", "⬡ משושה"], ["heart", "❤️ לב"], ["star", "⭐ כוכב"],
-  ["diamond", "💎 יהלום"], ["oval", "🥚 אליפסה"], ["triangle", "🔺 משולש"],
-  ["cloud", "☁️ ענן"],
+  ["outline", "✂️ מתאר"], ["rounded", "▢ מעוגל"], ["circle", "⭕ עיגול"],
+  ["square", "⬜ ריבוע"], ["heart", "❤️ לב"], ["star", "⭐ כוכב"],
+  ["polygon", "⬟ מצולע"], ["shield", "🛡️ מגן"], ["arch", "🌈 קשת"],
+  ["hexagon", "⬡ משושה"], ["diamond", "💎 יהלום"], ["oval", "🥚 אליפסה"],
+  ["triangle", "🔺 משולש"], ["cloud", "☁️ ענן"],
 ];
-const SHAPES = BODY_SHAPES.map(([s]) => s).filter((s) => s !== "rounded");
+const SHAPES = BODY_SHAPES.map(([s]) => s).filter((s) => s !== "rounded" && s !== "outline");
 const FONTS = {
   bold: { css: "bold Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
   rounded: { css: "bold 'Arial Rounded MT Bold', Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
@@ -202,7 +239,7 @@ function hexPoints(r) {
   return pts;
 }
 // polygon points for a shape, width = size, height = sizeY (default size), y up
-function shapePoints(shape, size, sizeY) {
+function shapePoints(shape, size, sizeY, opts) {
   const sy = sizeY || size;
   const rx = size / 2, ry = sy / 2;
   const scaleY = (pts) => pts.map(([x, y]) => [x, y * sy / size]);
@@ -240,6 +277,40 @@ function shapePoints(shape, size, sizeY) {
         pts.push([cx + c * Math.cos(a), cy + c * Math.sin(a)]);
       }
     }
+    return pts;
+  }
+  if (shape === "polygon") {
+    const n = clamp((opts && opts.sides) || 6, 5, 10);
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 / n) * i - Math.PI / 2;
+      pts.push([rx * Math.cos(a), ry * Math.sin(a)]);
+    }
+    return pts;
+  }
+  if (shape === "shield") {
+    const pts = [[-rx, ry * 0.85], [rx, ry * 0.85], [rx, ry * 0.1]];
+    for (let i = 1; i <= 10; i++) {
+      const t = i / 10;
+      pts.push([rx * (1 - t * t) * Math.cos(t * Math.PI / 2) + 0 * t,
+        ry * 0.1 - ry * 1.05 * t * t]);
+    }
+    pts.push([0, -ry]);
+    for (let i = 10; i >= 1; i--) {
+      const t = i / 10;
+      pts.push([-rx * (1 - t * t) * Math.cos(t * Math.PI / 2),
+        ry * 0.1 - ry * 1.05 * t * t]);
+    }
+    pts.push([-rx, ry * 0.1]);
+    return pts;
+  }
+  if (shape === "arch") {
+    const pts = [[-rx, -ry], [rx, -ry], [rx, 0]];
+    for (let i = 1; i <= 24; i++) {
+      const a = (i / 24) * Math.PI;
+      pts.push([rx * Math.cos(a), ry * Math.sin(a)]);
+    }
+    pts.push([-rx, 0]);
     return pts;
   }
   if (shape === "hexagon") return scaleY(hexPoints(rx));
@@ -282,11 +353,15 @@ function defaultState() {
     body: {
       shape: "rounded", width: 52, depth: 46, thickness: 5, artHeight: 1.6,
       color: "#ffffff", mx: true, keychain: false, keychainPos: "top",
-      cap: true, capColor: "#ffb020",
+      cap: true, capColor: "#ffb020", lockSize: true, polygonSides: 6,
+      relief: "raised", socketSize: 14, stemScale: 100,
+      bottomText: "", bottomColor: "#2563eb",
+      texture: { type: "none", color: "#dbeafe", gap: 6 },
     },
     art: {
       resolution: 56, maxColors: 6, brightness: 0, contrast: 0,
       bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
+      rotation: 0,
     },
     elements: [heart, text],
     selectedId: heart.id,
@@ -315,7 +390,8 @@ function deserializeState(json) {
   const out = {
     version: 5,
     customized: !!s.customized,
-    body: Object.assign({}, d.body, s.body),
+    body: Object.assign({}, d.body, s.body,
+      { texture: Object.assign({}, d.body.texture, (s.body || {}).texture) }),
     art: Object.assign({}, d.art, s.art),
     elements: s.elements.map((el) => makeElement(el.type || "shape", el)),
     selectedId: s.selectedId || null,
@@ -343,14 +419,17 @@ function decodeShare(code) {
 function clipGrid(grid, body) {
   const { w, h, cells } = grid;
   const cell = body.width / w, cellD = body.depth / h;
-  const insetPts = shapePoints(body.shape, body.width - 2, body.depth - 2);
+  const insetPts = body.shape === "outline" ? null
+    : shapePoints(body.shape, body.width - 2, body.depth - 2,
+      { sides: body.polygonSides });
   const out = cells.slice();
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (out[y * w + x] < 0) continue;
     const cx = -body.width / 2 + (x + 0.5) * cell;
     const cy = body.depth / 2 - (y + 0.5) * cellD;
-    if (!pointInPolygon(cx, cy, insetPts)) { out[y * w + x] = -1; continue; }
-    if (body.mx && Math.abs(cx) < 7.6 && Math.abs(cy) < 7.6) out[y * w + x] = -1;
+    if (insetPts && !pointInPolygon(cx, cy, insetPts)) { out[y * w + x] = -1; continue; }
+    const half = (body.socketSize || 14) / 2 + 0.6;
+    if (body.mx && Math.abs(cx) < half && Math.abs(cy) < half) out[y * w + x] = -1;
   }
   return { w, h, cells: out, palette: grid.palette };
 }
@@ -363,11 +442,14 @@ function generateScad(state, grid) {
   const cell = b.width / grid.w, cellD = b.depth / grid.h;
   const runs = runsOf(grid.cells, grid.w, grid.h);
   let body2d;
-  if (b.shape === "rounded") {
+  if (b.shape === "outline") {
+    const r = Math.min(b.width, b.depth) * 0.22;
+    body2d = `offset(r = ${f(r)}) square([${f(b.width - 2 * r)}, ${f(b.depth - 2 * r)}], center = true); // outline body approximated in SCAD; use 3MF for exact silhouette`;
+  } else if (b.shape === "rounded") {
     const r = Math.min(b.width, b.depth) * 0.22;
     body2d = `offset(r = ${f(r)}) square([${f(b.width - 2 * r)}, ${f(b.depth - 2 * r)}], center = true);`;
   } else {
-    const pts = shapePoints(b.shape, b.width, b.depth);
+    const pts = shapePoints(b.shape, b.width, b.depth, { sides: b.polygonSides });
     body2d = `polygon(points = [${pts.map(([x, y]) => `[${f(x)}, ${f(y)}]`).join(", ")}]);`;
   }
   let s = `// Clicker generated by Clicker-Generator v5
@@ -382,7 +464,7 @@ module body() {
   difference() {
     linear_extrude(height = body_thickness) ${body2d}
 `;
-  if (b.mx) s += `    translate([0, 0, -1]) cube([14, 14, body_thickness + 2], center = true); // MX socket\n`;
+  if (b.mx) s += `    translate([0, 0, -1]) cube([${f(b.socketSize || 14)}, ${f(b.socketSize || 14)}, body_thickness + 2], center = true); // MX socket\n`;
   if (b.keychain) {
     const ring = { top: [0, b.depth / 2 + 2.5], bottom: [0, -b.depth / 2 - 2.5],
       right: [b.width / 2 + 2.5, 0], left: [-b.width / 2 - 2.5, 0] }[b.keychainPos] || [0, b.depth / 2 + 2.5];
@@ -442,13 +524,41 @@ function trianglesToStl(tris) {
   return buf;
 }
 
+function parseStl(buffer) {
+  const dv = new DataView(buffer);
+  const tris = [];
+  if (buffer.byteLength >= 84) {
+    const count = dv.getUint32(80, true);
+    if (84 + count * 50 === buffer.byteLength && count > 0) {
+      let off = 84;
+      for (let i = 0; i < count; i++) {
+        off += 12;
+        const tri = [];
+        for (let v = 0; v < 3; v++) {
+          tri.push([dv.getFloat32(off, true), dv.getFloat32(off + 4, true),
+            dv.getFloat32(off + 8, true)]);
+          off += 12;
+        }
+        off += 2;
+        tris.push(tri);
+      }
+      return tris;
+    }
+  }
+  const text = new TextDecoder().decode(buffer);
+  const verts = [...text.matchAll(/vertex\s+([\-0-9.eE+]+)\s+([\-0-9.eE+]+)\s+([\-0-9.eE+]+)/g)]
+    .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])]);
+  for (let i = 0; i + 2 < verts.length; i += 3) tris.push([verts[i], verts[i + 1], verts[i + 2]]);
+  return tris;
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     quantize, smoothCells, runsOf, presetGrid, shapePath, shapePoints,
     snapToFilaments, adjustPixel, PRESETS, SHAPES, BODY_SHAPES, FONTS,
     defaultState, makeElement, elementHeight, elementWidth,
     serializeState, deserializeState, encodeShare, decodeShare,
-    clipGrid, generateScad, paramsText, trianglesToStl, pointInPolygon,
+    clipGrid, generateScad, paramsText, trianglesToStl, pointInPolygon, parseStl, PRESET_CATEGORIES,
   };
 }
 
@@ -457,9 +567,12 @@ if (typeof document !== "undefined") {
   const $ = (id) => document.getElementById(id);
   const SVGNS = "http://www.w3.org/2000/svg";
   let state = defaultState();
-  const ui = { view3d: false, zoom: 1, grid: false, snap: true };
+  const ui = { view3d: false, zoom: 1, grid: false, snap: true,
+    section: "shape", plate: 256, exploded: false, showSwitch: false,
+    cut: false, importedModel: null, category: "הכול" };
   const imageCache = new Map(); // element id -> HTMLImageElement
   let grid = { w: 1, h: 1, cells: [-1], palette: [] };
+  let bottomGrid = null;
   let history = [], historyIdx = -1, iconCycle = 0;
   const ICONS = ["★", "♥", "⚡", "☀", "☾", "✿", "♫", "⚽", "✈", "♞"];
 
@@ -587,6 +700,62 @@ if (typeof document !== "undefined") {
     }
     ctx.restore();
   }
+  function drawTextureCanvas(ctx, w, h, cell) {
+    const t = state.body.texture || { type: "none" };
+    if (!t.type || t.type === "none") return;
+    const gap = Math.max(2, (t.gap || 6) / cell);
+    ctx.save();
+    ctx.fillStyle = t.color || "#dbeafe";
+    ctx.strokeStyle = t.color || "#dbeafe";
+    if (t.type === "dots") {
+      for (let y = -h / 2 + gap / 2; y < h / 2; y += gap)
+        for (let x = -w / 2 + gap / 2; x < w / 2; x += gap) {
+          ctx.beginPath(); ctx.arc(x, y, gap * 0.2, 0, Math.PI * 2); ctx.fill();
+        }
+    } else if (t.type === "lines" || t.type === "grid") {
+      for (let x = -w / 2; x < w / 2; x += gap) ctx.fillRect(x, -h / 2, gap * 0.35, h);
+      if (t.type === "grid")
+        for (let y = -h / 2; y < h / 2; y += gap) ctx.fillRect(-w / 2, y, w, gap * 0.35);
+    } else if (t.type === "checker") {
+      let row = 0;
+      for (let y = -h / 2; y < h / 2; y += gap, row++)
+        for (let x = -w / 2 + (row % 2) * gap; x < w / 2; x += gap * 2)
+          ctx.fillRect(x, y, gap, gap);
+    } else if (t.type === "waves") {
+      ctx.lineWidth = Math.max(1, gap * 0.3);
+      for (let y = -h / 2 + gap / 2; y < h / 2; y += gap) {
+        ctx.beginPath();
+        for (let x = -w / 2; x <= w / 2; x += 2) {
+          const yy = y + Math.sin(x / gap * Math.PI) * gap * 0.28;
+          if (x === -w / 2) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function rasterizeBottom() {
+    const b = state.body;
+    if (!b.bottomText) return null;
+    const w = state.art.resolution;
+    const h = clamp(Math.round(w * b.depth / b.width), 8, 120);
+    const cell = b.width / w;
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    let ctx = null;
+    try { ctx = cv.getContext("2d", { willReadFrequently: true }); } catch (e) { return null; }
+    if (!ctx) return null;
+    ctx.fillStyle = b.bottomColor;
+    ctx.font = `bold ${Math.max(6, b.depth * 0.26 / cell)}px Arial, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.direction = "rtl";
+    ctx.fillText(b.bottomText, w / 2, h / 2);
+    let data;
+    try { data = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+    const cells = [];
+    for (let i = 0; i < w * h; i++) cells.push(data[i * 4 + 3] < 128 ? -1 : 0);
+    if (!cells.some((c) => c >= 0)) return null;
+    return { w, h, cells, palette: [b.bottomColor] };
+  }
   function rasterize() {
     const b = state.body, a = state.art;
     const w = a.resolution;
@@ -598,6 +767,8 @@ if (typeof document !== "undefined") {
     try { ctx = cv.getContext("2d", { willReadFrequently: true }); } catch (e) { ctx = null; }
     if (!ctx) return { w, h, cells: new Array(w * h).fill(-1), palette: [] };
     ctx.translate(w / 2, h / 2);
+    drawTextureCanvas(ctx, w, h, cell);
+    ctx.rotate(-(a.rotation || 0) * Math.PI / 180);
     for (const el of state.elements) if (el.visible) drawElementCanvas(ctx, el, cell);
     let data;
     try { data = ctx.getImageData(0, 0, w, h).data; }
@@ -656,11 +827,34 @@ if (typeof document !== "undefined") {
       }));
     }
     // body
-    svg.appendChild(svgEl("path", {
-      d: shapePath(b.shape, b.width, b.depth),
-      fill: b.color, stroke: "#c3cfe6", "stroke-width": 0.6,
-      filter: "url(#softShadow)",
-    }));
+    if (b.shape === "outline" && grid.palette.length) {
+      const cell = b.width / grid.w, cellD = b.depth / grid.h;
+      const gBody = svgEl("g", { filter: "url(#softShadow)" });
+      const seen = new Set();
+      for (let y = 0; y < grid.h; y++) for (let x = 0; x < grid.w; x++) {
+        if (grid.cells[y * grid.w + x] < 0) continue;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const nx = x + dx, ny = y + dy, key = nx + "," + ny;
+          if (nx < 0 || ny < 0 || nx >= grid.w || ny >= grid.h || seen.has(key)) continue;
+          seen.add(key);
+          gBody.appendChild(svgEl("rect", {
+            x: -b.width / 2 + nx * cell, y: -b.depth / 2 + ny * cellD,
+            width: cell + 0.2, height: cellD + 0.2, fill: b.color,
+          }));
+        }
+      }
+      svg.appendChild(gBody);
+    } else {
+      svg.appendChild(svgEl("path", {
+        d: shapePath(b.shape === "outline" ? "rounded" : b.shape, b.width, b.depth),
+        fill: b.color, stroke: "#c3cfe6", "stroke-width": 0.6,
+        filter: "url(#softShadow)",
+      }));
+    }
+    const artGroup = svgEl("g", {
+      transform: `rotate(${-(state.art.rotation || 0)})`,
+    });
+    svg.appendChild(artGroup);
     // elements
     for (const el of state.elements) {
       if (!el.visible) continue;
@@ -699,7 +893,7 @@ if (typeof document !== "undefined") {
         t.textContent = el.text;
         g.appendChild(t);
       }
-      svg.appendChild(g);
+      artGroup.appendChild(g);
     }
     // MX socket marker
     if (b.mx) {
@@ -738,7 +932,7 @@ if (typeof document !== "undefined") {
         stroke: "#2563eb", "stroke-width": 0.4,
       }));
       g.append(scaleH, rotH);
-      svg.appendChild(g);
+      artGroup.appendChild(g);
     }
   }
 
@@ -751,7 +945,12 @@ if (typeof document !== "undefined") {
       pixelHeight: b.artHeight, mxSocket: b.mx, keychain: b.keychain,
       keychainPos: b.keychainPos, bodyColor: b.color,
       cap: b.cap, capColor: b.capColor, capLayout: layout,
-      bodyShapePoints: b.shape === "rounded" ? null : shapePoints(b.shape, b.width, b.depth),
+      socketSize: b.socketSize, stemScale: (b.stemScale || 100) / 100,
+      relief: b.relief, showSwitch: ui.showSwitch || ui.exploded,
+      bottomGrid,
+      bodyFromArtwork: b.shape === "outline",
+      bodyShapePoints: (b.shape === "rounded" || b.shape === "outline") ? null
+        : shapePoints(b.shape, b.width, b.depth, { sides: b.polygonSides }),
     };
   }
   function draw3d() {
@@ -765,7 +964,12 @@ if (typeof document !== "undefined") {
       return false;
     }
     try {
-      Preview3D.setModel(MeshEngine.buildModel(modelOptions("preview")), state.body.width);
+      Preview3D.setPlate(ui.plate);
+      Preview3D.setCut(ui.cut);
+      Preview3D.setExtraObjects(ui.importedModel ? [ui.importedModel] : []);
+      Preview3D.setModel(
+        MeshEngine.buildModel(modelOptions(ui.exploded ? "exploded" : "preview")),
+        state.body.width);
     } catch (e) {
       ui.view3d = false;
       status("התצוגה התלת־ממדית נכשלה, מוצגת עריכה דו־ממדית.");
@@ -897,6 +1101,31 @@ if (typeof document !== "undefined") {
     $("zoomLabel").textContent = Math.round(ui.zoom * 100) + "%";
     $("sizeLabel").textContent =
       `${b.width}×${b.depth} מ"מ · ${grid.palette.length} צבעים · ${state.elements.filter((e) => e.visible).length} אלמנטים`;
+    $("lockSizeToggle").classList.toggle("active", b.lockSize);
+    $("lockSizeToggle").textContent = b.lockSize ? "🔒 יחס גודל נעול ✓" : "🔒 נעל יחס גודל";
+    $("artRotRange").value = state.art.rotation || 0;
+    $("artRotLabel").textContent = state.art.rotation || 0;
+    $("polygonSidesWrap").hidden = b.shape !== "polygon";
+    $("polygonSides").value = b.polygonSides || 6;
+    $("polygonSidesLabel").textContent = b.polygonSides || 6;
+    document.querySelectorAll("[data-texture]").forEach((btn) =>
+      btn.classList.toggle("active", btn.dataset.texture === b.texture.type));
+    $("textureColor").value = b.texture.color;
+    $("textureGap").value = b.texture.gap;
+    $("textureGapLabel").textContent = b.texture.gap;
+    document.querySelectorAll("[data-relief]").forEach((btn) =>
+      btn.classList.toggle("active", btn.dataset.relief === b.relief));
+    if (document.activeElement !== $("bottomText")) $("bottomText").value = b.bottomText || "";
+    $("bottomColor").value = b.bottomColor;
+    $("socketRange").value = b.socketSize;
+    $("socketLabel").textContent = b.socketSize;
+    $("stemRange").value = b.stemScale;
+    $("stemLabel").textContent = b.stemScale;
+    $("assembledBtn").classList.toggle("active", !ui.exploded);
+    $("explodedBtn").classList.toggle("active", ui.exploded);
+    $("switchToggle").classList.toggle("active", ui.showSwitch);
+    $("cutToggle").classList.toggle("active", ui.cut);
+    applySection();
     // selected element props
     const sel = selected();
     $("noSelectionNote").hidden = !!sel;
@@ -922,6 +1151,7 @@ if (typeof document !== "undefined") {
 
   function render() {
     grid = rasterize();
+    bottomGrid = rasterizeBottom();
     $("editorSvg").hidden = ui.view3d;
     $("preview3d").hidden = !ui.view3d;
     if (ui.view3d) {
@@ -937,23 +1167,59 @@ if (typeof document !== "undefined") {
   }
 
   // ----- build dynamic buttons -----
-  const presetRow = $("presetRow");
-  for (const [name, p] of Object.entries(PRESETS)) {
-    const btn = document.createElement("button");
-    btn.textContent = p.label;
-    btn.dataset.preset = name;
-    btn.addEventListener("click", () => {
-      const el = makeElement("preset", {
-        name: p.label.replace(/^\S+\s/, ""), preset: name,
-        size: Math.min(state.body.width, state.body.depth) * 0.72, y: 2,
-      });
-      state.elements = [el];
-      state.selectedId = el.id;
-      state.art.paletteOverrides = [];
-      commit();
-      status("העיצוב המוכן נטען ✓ אפשר להזיז אותו ולשנות גודל.");
+  function loadPreset(name) {
+    const p = PRESETS[name];
+    const el = makeElement("preset", {
+      name: p.label.replace(/^\S+\s/, ""), preset: name,
+      size: Math.min(state.body.width, state.body.depth) * 0.72, y: 2,
     });
-    presetRow.appendChild(btn);
+    state.elements = [el];
+    state.selectedId = el.id;
+    state.art.paletteOverrides = [];
+    commit();
+    status("העיצוב המוכן נטען ✓ אפשר להזיז אותו ולשנות גודל.");
+  }
+  function presetButton(name, gridStyle) {
+    const p = PRESETS[name];
+    const btn = document.createElement("button");
+    btn.dataset.preset = name;
+    if (gridStyle) {
+      const [emoji, ...rest] = p.label.split(" ");
+      btn.innerHTML = `<span class="pemoji">${emoji}</span><span>${rest.join(" ")}</span>`;
+    } else btn.textContent = p.label;
+    btn.addEventListener("click", () => loadPreset(name));
+    return btn;
+  }
+  const presetRow = $("presetRow");
+  Object.keys(PRESETS).slice(0, 12).forEach((name) =>
+    presetRow.appendChild(presetButton(name, false)));
+  function renderSeasonal() {
+    const gridEl = $("seasonalGrid");
+    gridEl.innerHTML = "";
+    const names = PRESET_CATEGORIES[ui.category] || Object.keys(PRESETS);
+    names.forEach((name) => gridEl.appendChild(presetButton(name, true)));
+    document.querySelectorAll("#categoryRow button").forEach((b) =>
+      b.classList.toggle("active", b.dataset.category === ui.category));
+  }
+  for (const cat of Object.keys(PRESET_CATEGORIES)) {
+    const btn = document.createElement("button");
+    btn.textContent = cat;
+    btn.dataset.category = cat;
+    btn.addEventListener("click", () => { ui.category = cat; renderSeasonal(); });
+    $("categoryRow").appendChild(btn);
+  }
+  Object.keys(PRESETS).forEach((name) =>
+    $("blocksGrid").appendChild(presetButton(name, true)));
+  renderSeasonal();
+  for (const glyph of ICONS.concat(["✿", "♜", "⚙", "✚", "➤"])) {
+    const btn = document.createElement("button");
+    btn.textContent = glyph;
+    btn.addEventListener("click", () => {
+      addElement(makeElement("text", {
+        name: "אייקון " + glyph, text: glyph, color: "#8b5cf6", size: 16, y: 4,
+      }));
+    });
+    $("iconGrid").appendChild(btn);
   }
   const bodyShapeRow = $("bodyShapeRow");
   for (const [shape, label] of BODY_SHAPES) {
@@ -969,6 +1235,49 @@ if (typeof document !== "undefined") {
     opt.value = shape; opt.textContent = label;
     elShapeSel.appendChild(opt);
   }
+
+  // ----- icon rail / sections (desktop) -----
+  const SECTIONS = [
+    ["shape", "⬟", "צורה"], ["text", "🔤", "טקסט"], ["body", "🧱", "גוף"],
+    ["texture", "🧶", "מרקם"], ["colors", "🎨", "צבעים"],
+    ["relief", "🏔️", "תבליט"], ["clicker", "🔘", "קליקר"],
+    ["keychain", "🔑", "מחזיק"], ["bottom", "⬇️", "תחתית"],
+    ["fit", "📐", "התאמה"], ["export", "⬇️", "הורדה"],
+  ];
+  for (const [id, icon, label] of SECTIONS) {
+    const btn = document.createElement("button");
+    btn.dataset.sectionBtn = id;
+    btn.innerHTML = `<span class="ric">${icon}</span><span>${label}</span>`;
+    btn.addEventListener("click", () => { ui.section = id; applySection(); });
+    $("rail").appendChild(btn);
+  }
+  function applySection() {
+    const desktop = window.innerWidth > 820;
+    document.querySelectorAll("[data-section]").forEach((card) => {
+      card.hidden = desktop && card.dataset.section !== ui.section;
+    });
+    document.querySelectorAll("[data-section-btn]").forEach((btn) =>
+      btn.classList.toggle("active", btn.dataset.sectionBtn === ui.section));
+  }
+  window.addEventListener("resize", applySection);
+
+  // import tabs
+  document.querySelectorAll("#importTabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#importTabs button").forEach((b) =>
+        b.classList.toggle("active", b === btn));
+      document.querySelectorAll("[data-import-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.importPanel !== btn.dataset.import;
+      });
+    });
+  });
+  $("importTextBtn").addEventListener("click", () => {
+    const txt = $("importText").value.trim() || "הטקסט שלי";
+    addElement(makeElement("text", {
+      name: "טקסט: " + txt.slice(0, 12), text: txt,
+      color: "#2563eb", size: 11, y: -10,
+    }));
+  });
 
   // ----- add elements -----
   function addImageFile(file) {
@@ -999,6 +1308,57 @@ if (typeof document !== "undefined") {
   $("imageInput").addEventListener("change", (e) => {
     addImageFile(e.target.files[0]);
     e.target.value = "";
+  });
+  $("imageInputPhone").addEventListener("change", (e) => {
+    addImageFile(e.target.files[0]);
+    e.target.value = "";
+  });
+  $("svgInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    file.text().then((txt) => {
+      const src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(txt);
+      const img = new Image();
+      img.onload = () => {
+        const el = makeElement("image", {
+          name: file.name.replace(/\.svg$/i, "").slice(0, 18) || "SVG",
+          src, aspect: (img.naturalWidth || 100) / Math.max(1, img.naturalHeight || 100),
+          size: Math.min(state.body.width, state.body.depth) * 0.75, y: 2,
+        });
+        imageCache.set(el.id, img);
+        addElement(el);
+        status("ה־SVG נוסף כשכבה ✓");
+      };
+      img.onerror = () => status("לא הצלחתי לקרוא את קובץ ה־SVG.");
+      img.src = src;
+    });
+  });
+  $("modelInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    file.arrayBuffer().then((buf) => {
+      const tris = parseStl(buf);
+      if (!tris.length) { status("לא נמצאו משולשים בקובץ ה־STL."); return; }
+      let min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
+      for (const t of tris) for (const p of t) p.forEach((v, i) => {
+        min[i] = Math.min(min[i], v); max[i] = Math.max(max[i], v);
+      });
+      const size = max.map((v, i) => v - min[i]);
+      const scale = 42 / Math.max(...size, 1);
+      const cx = (min[0] + max[0]) / 2, cy = (min[1] + max[1]) / 2;
+      const moved = tris.map((t) => t.map(([x, y, z]) => [
+        (x - cx) * scale + state.body.width / 2 + 30,
+        (y - cy) * scale,
+        (z - min[2]) * scale,
+      ]));
+      ui.importedModel = { name: "imported", color: "#94a3c0", triangles: moved };
+      ui.view3d = true;
+      $("modelInfo").textContent =
+        `נטען ${file.name}: ${tris.length} משולשים, ${size.map((v) => v.toFixed(1)).join("×")} מ"מ. מוצג ליד הקליקר להשוואה, לא חלק מההדפסה.`;
+      render();
+    });
   });
   const stage = $("stage");
   stage.addEventListener("dragover", (e) => e.preventDefault());
@@ -1064,10 +1424,43 @@ if (typeof document !== "undefined") {
   bindRange("brightRange", (v) => { state.art.brightness = v; });
   bindRange("contrastRange", (v) => { state.art.contrast = v; });
   bindRange("bgTolRange", (v) => { state.art.bgTolerance = v; });
-  bindRange("sizeRange", (v) => { state.body.width = v; });
+  bindRange("sizeRange", (v) => {
+    if (state.body.lockSize && state.body.width) {
+      state.body.depth = clamp(Math.round(state.body.depth * v / state.body.width), 24, 90);
+    }
+    state.body.width = v;
+  });
   bindRange("depthRange", (v) => { state.body.depth = v; });
   bindRange("thickRange", (v) => { state.body.thickness = v; });
   bindRange("pixelHeightRange", (v) => { state.body.artHeight = v; });
+  bindRange("artRotRange", (v) => { state.art.rotation = v; });
+  bindRange("polygonSides", (v) => { state.body.polygonSides = v; });
+  bindRange("textureGap", (v) => { state.body.texture.gap = v; });
+  bindRange("socketRange", (v) => { state.body.socketSize = v; });
+  bindRange("stemRange", (v) => { state.body.stemScale = v; });
+  $("lockSizeToggle").addEventListener("click", () => {
+    state.body.lockSize = !state.body.lockSize; commit();
+  });
+  document.querySelectorAll("[data-texture]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.body.texture.type = btn.dataset.texture; commit();
+    }));
+  $("textureColor").addEventListener("input", (e) => {
+    state.body.texture.color = e.target.value; render();
+  });
+  $("textureColor").addEventListener("change", () => commit());
+  document.querySelectorAll("[data-relief]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.body.relief = btn.dataset.relief; commit();
+    }));
+  $("bottomText").addEventListener("input", (e) => {
+    state.body.bottomText = e.target.value; render();
+  });
+  $("bottomText").addEventListener("change", () => commit());
+  $("bottomColor").addEventListener("input", (e) => {
+    state.body.bottomColor = e.target.value; render();
+  });
+  $("bottomColor").addEventListener("change", () => commit());
   $("smoothToggle").addEventListener("click", () => { state.art.smooth = !state.art.smooth; commit(); });
   $("lockToggle").addEventListener("click", () => { state.art.lock = !state.art.lock; commit(); });
   $("mxToggle").addEventListener("click", () => { state.body.mx = !state.body.mx; commit(); });
@@ -1086,6 +1479,23 @@ if (typeof document !== "undefined") {
     ui.zoom = 1;
     render();
     if (ui.view3d && window.Preview3D) Preview3D.resetView();
+  });
+  $("plateSelect").addEventListener("change", (e) => {
+    ui.plate = Number(e.target.value);
+    if (!ui.view3d) ui.view3d = true;
+    render();
+  });
+  $("assembledBtn").addEventListener("click", () => {
+    ui.exploded = false; ui.view3d = true; render();
+  });
+  $("explodedBtn").addEventListener("click", () => {
+    ui.exploded = true; ui.view3d = true; render();
+  });
+  $("switchToggle").addEventListener("click", () => {
+    ui.showSwitch = !ui.showSwitch; ui.view3d = true; render();
+  });
+  $("cutToggle").addEventListener("click", () => {
+    ui.cut = !ui.cut; ui.view3d = true; render();
   });
   $("gridToggle").addEventListener("click", () => { ui.grid = !ui.grid; render(); });
   $("snapToggle").addEventListener("click", () => { ui.snap = !ui.snap; render(); });
@@ -1106,10 +1516,16 @@ if (typeof document !== "undefined") {
       y: vb.y + (e.clientY - oy) / scale,
     };
   }
+  function artPoint(p) {
+    const rot = (state.art.rotation || 0) * Math.PI / 180;
+    if (!rot) return p;
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    return { x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos };
+  }
   svg.addEventListener("pointerdown", (e) => {
     const handle = e.target.dataset && e.target.dataset.handle;
     const group = e.target.closest ? e.target.closest("[data-el-id]") : null;
-    const p = svgPoint(e);
+    const p = artPoint(svgPoint(e));
     if (handle && selected()) {
       const sel = selected();
       drag = {
@@ -1138,7 +1554,7 @@ if (typeof document !== "undefined") {
     const el = state.elements.find((x) => x.id === drag.id);
     if (!el) return;
     e.preventDefault();
-    const p = svgPoint(e);
+    const p = artPoint(svgPoint(e));
     if (drag.kind === "move") {
       let nx = p.x - drag.dx;
       let ny = -(p.y - drag.dy);
@@ -1294,6 +1710,8 @@ if (typeof document !== "undefined") {
     } catch (e) { status(paramsText(state, grid)); }
   });
   $("exportTopBtn").addEventListener("click", () => {
+    ui.section = "export";
+    applySection();
     $("exportCard").scrollIntoView({ behavior: "smooth", block: "center" });
   });
 

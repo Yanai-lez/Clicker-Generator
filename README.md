@@ -8,8 +8,10 @@ file ready to 3D print.
 
 ## Two modes
 
-- **Desktop (full editor):** wide three-column layout with a large
-  preview, controls panel and layers panel. Printing happens from the
+- **Desktop (full editor):** professional editor layout — icon rail
+  (Shape, Text, Body, Texture, Colors, Relief, Clicker, Keychain,
+  Bottom, Fit, Export), controls panel, large preview on a build
+  plate, and an import/layers panel. Printing happens from the
   computer, so every feature lives here.
 - **Phone (simplified):** upload an image, pick a preset, see how it
   will look, tweak size and body color, and copy a link to open the
@@ -30,10 +32,21 @@ file ready to 3D print.
   near-white background removal with tolerance for uploaded images,
   single-pixel smoothing, palette lock to common filament colors,
   editable palette
-- Body: 10 shapes (rounded, circle, square, hexagon, heart, star,
-  diamond, oval, triangle, cloud), width/depth/thickness, artwork
-  height, body color, keychain ring in 4 positions, real 14×14 mm
-  Cherry MX socket hole cut through shaped bodies too
+- Body: 14 shapes (outline following the artwork silhouette,
+  rounded, circle, square, heart, star, polygon with side count,
+  shield, arch, hexagon, diamond, oval, triangle, cloud), base size
+  with aspect lock, rotate-all-artwork, width/depth/thickness, body
+  color, keychain ring in 4 positions, real Cherry MX socket hole
+  cut through shaped bodies too, adjustable socket size and cap
+  stem thickness for fit
+- Texture patterns (dots, lines, grid, checker, waves), relief
+  styles (raised, engraved, stepped), and bottom text printed
+  mirrored under the body
+- Import panel: image, SVG, icons, text, pixel blocks, and an STL
+  model shown beside the clicker for size comparison; seasonal
+  ready-made designs with categories
+- Build-plate preview (A1 / P1 / X1 / A1 mini), assembled/exploded
+  view with the MX switch visible, and a cut-open view
 - Cap piece with a Cherry MX stem cross (~3.9 mm), printed beside
   the body and shown floating above it in the 3D preview
 - Live 3D preview (drag to rotate, pinch/wheel to zoom, two fingers

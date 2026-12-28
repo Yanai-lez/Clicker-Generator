@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v5 — original geometry engine.
+// Clicker Generator v6 — original geometry engine.
 // Builds closed triangle meshes in millimeters: body frame with a real
 // 14x14 Cherry MX socket hole, merged color-region prisms, and a cap
 // with an MX stem cross. Exports multicolor 3MF (stored-zip + XML)
@@ -260,17 +260,25 @@ function roundedRectPoints(w, d, r, seg = 5) {
   return pts;
 }
 // stem cross as two overlapping closed boxes (vertical + horizontal bar)
-function addStemCross(out, cx, cy, z0, height) {
-  const a = MX.stemAcross, t = MX.stemArm;
+function addStemCross(out, cx, cy, z0, height, scale = 1) {
+  const a = MX.stemAcross * scale, t = MX.stemArm * scale;
   addBox(out, cx - t / 2, cy - a / 2, z0, t, a, height);
   addBox(out, cx - a / 2, cy - t / 2, z0, a, t, height);
 }
 // cap plate centered at (cx, cy), plate top at zTop, stem pointing down
-function addCap(out, cx, cy, plateW, plateD, plateT, zTop) {
+function addCap(out, cx, cy, plateW, plateD, plateT, zTop, stemScale = 1) {
   const plate = roundedRectPoints(plateW, plateD, Math.min(4, plateW * 0.18))
     .map(([x, y]) => [x + cx, y + cy]);
   addPrism(out, plate, zTop - plateT, zTop);
-  addStemCross(out, cx, cy, zTop - plateT - MX.stemLength, MX.stemLength + 0.01);
+  addStemCross(out, cx, cy, zTop - plateT - MX.stemLength, MX.stemLength + 0.01, stemScale);
+}
+// simple Cherry MX switch model for preview: housing, top, stem cross, pins
+function addSwitch(out, cx, cy, zBase) {
+  addBox(out, cx - 7, cy - 7, zBase, 14, 14, 5);            // housing in socket
+  addBox(out, cx - 5.5, cy - 5.5, zBase + 5, 11, 11, 2.2); // upper housing
+  addStemCross(out, cx, cy, zBase + 7.2, MX.stemLength);    // stem
+  addBox(out, cx - 4.5, cy - 0.4, zBase - 3, 0.8, 0.8, 3);  // pins
+  addBox(out, cx + 3.7, cy - 0.4, zBase - 3, 0.8, 0.8, 3);
 }
 
 // ---------- build the full model ----------
@@ -292,11 +300,33 @@ function buildModel(o) {
 
   const body = [];
   const bodyPts = o.bodyShapePoints || null;
-  if (bodyPts) {
+  const socket = mClamp(o.socketSize || MX.socket, 13.4, 15);
+  if (o.bodyFromArtwork && grid) {
+    // body follows the artwork silhouette, dilated by ~2 cells
+    const { w, h, cells } = grid;
+    const cell = width / w, cellD = depth / h;
+    const mask = new Array(w * h).fill(-1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (cells[y * w + x] < 0) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const cx = -width / 2 + (nx + 0.5) * cell;
+        const cy = depth / 2 - (ny + 0.5) * cellD;
+        if (o.mxSocket && Math.abs(cx) < socket / 2 && Math.abs(cy) < socket / 2) continue;
+        mask[ny * w + nx] = 0;
+      }
+    }
+    for (const r of mergeRects(mask, w, h, 0)) {
+      addBox(body, -width / 2 + r.x * cell, depth / 2 - (r.y + r.rh) * cellD,
+        0, r.rw * cell, r.rh * cellD, thick);
+    }
+    if (!body.length) addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
+  } else if (bodyPts) {
     let ok = false;
     if (o.mxSocket) {
       const trial = [];
-      ok = addPrismWithRectHole(trial, bodyPts, MX.socket / 2, MX.socket / 2, 0, thick);
+      ok = addPrismWithRectHole(trial, bodyPts, socket / 2, socket / 2, 0, thick);
       if (ok) body.push(...trial);
     }
     if (!ok) {
@@ -304,7 +334,7 @@ function buildModel(o) {
       else addPrism(body, bodyPts, 0, thick);
     }
   } else if (o.mxSocket) {
-    addFrame(body, width, depth, MX.socket, MX.socket, 0, thick);
+    addFrame(body, width, depth, socket, socket, 0, thick);
   } else {
     addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
   }
@@ -326,13 +356,18 @@ function buildModel(o) {
     const { w, h, cells, palette } = grid;
     const cell = width / w;
     const cellD = depth / h;
+    const exploded = o.capLayout === "exploded";
     palette.forEach((hex, ci) => {
       const tris = [];
+      let z0 = thick, height = ph;
+      if (o.relief === "engraved") { z0 = thick - ph; }
+      if (o.relief === "stepped") height = ph * (0.55 + 0.45 * (ci + 1) / Math.max(1, palette.length));
+      if (exploded) z0 = thick + 9 + ci * 2.2;
       for (const r of mergeRects(cells, w, h, ci)) {
         addBox(tris,
           -width / 2 + r.x * cell,
           depth / 2 - (r.y + r.rh) * cellD,
-          thick, r.rw * cell, r.rh * cellD, ph);
+          z0, r.rw * cell, r.rh * cellD, height);
       }
       if (tris.length) objects.push({ name: "color_" + (ci + 1), color: hex, triangles: tris });
     });
@@ -343,16 +378,39 @@ function buildModel(o) {
     const capD = mClamp(depth * 0.52, 20, 44);
     const plateT = 3;
     const tris = [];
-    if (o.capLayout === "preview") {
-      addCap(tris, 0, 0, capW, capD, plateT, thick + ph + MX.stemLength + 7);
+    if (o.capLayout === "preview" || o.capLayout === "exploded") {
+      const lift = o.capLayout === "exploded" ? 24 : 7;
+      addCap(tris, 0, 0, capW, capD, plateT,
+        thick + ph + MX.stemLength + lift, o.stemScale || 1);
     } else {
       const cx = width / 2 + capW / 2 + 6;
       const plate = roundedRectPoints(capW, capD, Math.min(4, capW * 0.18))
         .map(([x, y]) => [x + cx, y]);
       addPrism(tris, plate, 0, plateT);
-      addStemCross(tris, cx, 0, plateT - 0.01, MX.stemLength + 0.01);
+      addStemCross(tris, cx, 0, plateT - 0.01, MX.stemLength + 0.01, o.stemScale || 1);
     }
     objects.push({ name: "cap", color: o.capColor || o.bodyColor || "#ffb020", triangles: tris });
+  }
+
+  if (o.showSwitch && o.capLayout !== "print") {
+    const tris = [];
+    addSwitch(tris, 0, 0, thick - 5);
+    objects.push({ name: "mx_switch", color: "#334155", triangles: tris });
+  }
+  if (o.bottomGrid && o.bottomGrid.palette && o.bottomGrid.palette.length) {
+    const bg = o.bottomGrid;
+    const cell = width / bg.w, cellD = depth / bg.h;
+    bg.palette.forEach((hex, ci) => {
+      const tris = [];
+      for (const r of mergeRects(bg.cells, bg.w, bg.h, ci)) {
+        // mirrored in x so it reads correctly from below
+        addBox(tris,
+          width / 2 - (r.x + r.rw) * cell,
+          depth / 2 - (r.y + r.rh) * cellD,
+          -ph, r.rw * cell, r.rh * cellD, ph);
+      }
+      if (tris.length) objects.push({ name: "bottom_" + (ci + 1), color: hex, triangles: tris });
+    });
   }
   return objects;
 }
@@ -544,7 +602,7 @@ color("${o.capColor || "#ffb020"}")
 
 const MeshEngine = {
   MX, addBox, addPrism, addPrismWithRectHole, addCellBody, pointInPolygon,
-  addFrame, addRing, addCap, mergeRects,
+  addFrame, addRing, addCap, addSwitch, mergeRects,
   stemCrossPoints, addStemCross, roundedRectPoints, buildModel, validateMesh,
   crc32, zipStored, generate3mf, capScad,
 };

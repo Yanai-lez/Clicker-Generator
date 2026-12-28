@@ -1,4 +1,4 @@
-/* Clicker Generator v5 — light, clean, modern. Desktop editor layout,
+/* Clicker Generator v6 — light, clean, modern. Desktop editor layout,
    simplified phone mode. Original design. */
 :root {
   --bg: #f4f6fb;
@@ -45,9 +45,9 @@ body {
 /* ---------- layout ---------- */
 .layout {
   display: grid;
-  grid-template-columns: 370px minmax(0, 1fr) 290px;
+  grid-template-columns: 78px 350px minmax(0, 1fr) 320px;
   gap: 18px;
-  max-width: 1680px;
+  max-width: 1780px;
   margin: 0 auto;
   padding: 18px 22px 28px;
   align-items: start;
@@ -167,8 +167,8 @@ footer { text-align: center; color: var(--muted); padding: 10px 0 26px; font-siz
 .phone-only { display: none !important; }
 
 /* ---------- medium screens: two columns ---------- */
-@media (max-width: 1240px) {
-  .layout { grid-template-columns: 340px minmax(0, 1fr); }
+@media (max-width: 1380px) {
+  .layout { grid-template-columns: 78px 330px minmax(0, 1fr); }
   .layers-panel { display: none !important; }
 }
 
@@ -192,4 +192,34 @@ footer { text-align: center; color: var(--muted); padding: 10px 0 26px; font-siz
   #editorSvg, #preview3d { height: min(52vh, 440px); }
   .card { padding: 16px; }
   button, .upload { min-height: 50px; }
+}
+
+/* ---------- v6: icon rail + import panel ---------- */
+.rail {
+  display: grid; gap: 6px; align-content: start;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 10px 8px; position: sticky; top: 96px;
+}
+.rail button {
+  display: grid; justify-items: center; gap: 2px;
+  padding: 10px 2px; min-height: 58px; border-radius: 14px;
+  font-size: .78rem; font-weight: 700; color: var(--muted);
+  border: 1.5px solid transparent; background: transparent;
+}
+.rail button .ric { font-size: 1.25rem; line-height: 1; }
+.rail button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.plate-label { margin: 0; display: flex; align-items: center; gap: 6px; }
+.plate-label select { width: auto; margin: 0; padding: 9px; font-size: .95rem; }
+.import-tabs button { padding: 8px 10px; min-height: 40px; font-size: .92rem; }
+.preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.preset-grid button {
+  display: grid; justify-items: center; gap: 3px; padding: 10px 4px;
+  font-size: .8rem; font-weight: 700; min-height: 64px;
+}
+.preset-grid .pemoji { font-size: 1.5rem; line-height: 1; }
+.icon-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.icon-grid button { font-size: 1.4rem; padding: 10px 2px; min-height: 52px; }
+@media (max-width: 820px) {
+  .rail { display: none !important; }
 }
