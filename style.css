@@ -40,3 +40,8 @@ footer { text-align: center; color: var(--muted); margin-top: 18px; font-size: .
 #preview3d { width: 100%; max-width: 460px; height: 340px; display: block; margin: 0 auto; border-radius: 14px; background: radial-gradient(circle at 50% 35%, #2a3350, #171c2c); touch-action: none; cursor: grab; }
 #preview3d[hidden], #previewCanvas[hidden] { display: none; }
 select { width: 100%; padding: 14px; font-size: 1.05rem; border-radius: 12px; border: 2px solid var(--card2); background: var(--bg); color: var(--text); min-height: 52px; }
+/* v4: drag must rotate, not select text; preview fits phone width */
+.preview { user-select: none; -webkit-user-select: none; }
+#preview3d, #previewCanvas, #shapeSvg { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#preview3d { height: min(340px, 78vw); }
+#previewText { direction: rtl; unicode-bidi: plaintext; }

@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v2 — original code.
+// Clicker Generator v4 — original code.
 // Image -> small color palette -> pixel grid -> multicolor OpenSCAD / STL,
 // plus a shape+text mode. All geometry in millimeters.
 
@@ -464,6 +464,15 @@ if (typeof document !== "undefined") {
       cells: state.smooth ? smoothCells(q.cells, w, h) : q.cells };
   }
 
+  function applyAdjustToPreset() {
+    const base = (PRESETS[state.currentPreset] || PRESETS.heart).palette;
+    state.grid.palette = base.map((hex) => {
+      const [r, g, b] = hexToRgb(hex);
+      return rgbToHex(...adjustPixel(r, g, b, state.brightness, state.contrast));
+    });
+    if (state.lockPalette) state.grid.palette = snapToFilaments(state.grid.palette);
+  }
+
   function renderPalette() {
     const box = $("palette");
     box.innerHTML = "";
@@ -533,6 +542,9 @@ if (typeof document !== "undefined") {
     t.style.font = (FONTS[state.font] || FONTS.bold).css;
     t.setAttribute("font-size", Math.max(16, Math.min(px * 0.28, (px * 1.1) / Math.max(1, state.text.length))));
     t.style.opacity = state.raised ? "1" : "0.55";
+    const grp = $("shapeGroup");
+    if (grp) grp.setAttribute("transform", "rotate(" + state.rotate + ")");
+    t.setAttribute("direction", "rtl");
     $("holeCircle").style.display = state.keychain ? "" : "none";
     $("holeCircle").setAttribute("cy", -px * 0.39);
     $("sizeLabel").textContent = state.widthMm + ' מ"מ';
@@ -550,16 +562,33 @@ if (typeof document !== "undefined") {
   }
   function draw3d() {
     const canvas = $("preview3d");
-    if (!window.Preview3D || !Preview3D.init(canvas)) {
+    let ok = false;
+    try { ok = !!(window.Preview3D && window.MeshEngine && Preview3D.init(canvas)); }
+    catch (e) { ok = false; }
+    if (!ok) {
+      state.view3d = false;
       canvas.hidden = true;
       $("previewCanvas").hidden = state.mode !== "image";
       $("shapeSvg").hidden = state.mode === "image";
+      $("view3dBtn").classList.remove("active");
+      $("view2dBtn").classList.add("active");
       return false;
     }
     canvas.hidden = false;
     $("previewCanvas").hidden = true;
     $("shapeSvg").hidden = true;
-    Preview3D.setModel(MeshEngine.buildModel(modelOptions("preview")), state.widthMm);
+    try {
+      Preview3D.setModel(MeshEngine.buildModel(modelOptions("preview")), state.widthMm);
+    } catch (e) {
+      state.view3d = false;
+      canvas.hidden = true;
+      $("previewCanvas").hidden = state.mode !== "image";
+      $("shapeSvg").hidden = state.mode === "image";
+      $("view3dBtn").classList.remove("active");
+      $("view2dBtn").classList.add("active");
+      $("status").textContent = "התצוגה התלת־ממדית נכשלה, מוצגת דו־ממד.";
+      return false;
+    }
     return true;
   }
 
@@ -600,11 +629,20 @@ if (typeof document !== "undefined") {
   }
 
   function download(name, blob) {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = name;
+    a.style.display = "none";
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
+  }
+  function safeDownload(label, fn) {
+    try { fn(); }
+    catch (e) {
+      $("status").textContent = "ההורדה של " + label + " נכשלה: " + (e && e.message ? e.message : e);
+    }
   }
 
   $("tabImage").addEventListener("click", () => { state.mode = "image"; render(); });
@@ -625,12 +663,13 @@ if (typeof document !== "undefined") {
       state.sourceImage = null;
       state.currentPreset = b.dataset.preset;
       state.grid = presetGrid(b.dataset.preset, state.gridW);
+      applyAdjustToPreset();
       render();
     }));
   $("gridRange").addEventListener("input", (e) => {
     state.gridW = Number(e.target.value);
     if (state.sourceImage) rebuildFromImage();
-    else state.grid = presetGrid(state.currentPreset, state.gridW);
+    else { state.grid = presetGrid(state.currentPreset, state.gridW); applyAdjustToPreset(); }
     render();
   });
   $("colorCountRange").addEventListener("input", (e) => {
@@ -666,18 +705,21 @@ if (typeof document !== "undefined") {
   $("view3dBtn").addEventListener("click", () => { state.view3d = true; render(); });
   $("view2dBtn").addEventListener("click", () => { state.view3d = false; render(); });
   $("resetViewBtn").addEventListener("click", () => {
-    if (window.Preview3D) Preview3D.resetView();
+    state.rotate = 0;
+    state.view3d = true;
+    render();
+    if (window.Preview3D && state.view3d) Preview3D.resetView();
   });
   $("capToggle").addEventListener("click", () => { state.cap = !state.cap; render(); });
   $("capColor").addEventListener("input", (e) => { state.capColor = e.target.value; render(); });
   $("brightRange").addEventListener("input", (e) => {
     state.brightness = Number(e.target.value);
-    if (state.sourceImage) rebuildFromImage();
+    if (state.sourceImage) rebuildFromImage(); else applyAdjustToPreset();
     render();
   });
   $("contrastRange").addEventListener("input", (e) => {
     state.contrast = Number(e.target.value);
-    if (state.sourceImage) rebuildFromImage();
+    if (state.sourceImage) rebuildFromImage(); else applyAdjustToPreset();
     render();
   });
   $("lockToggle").addEventListener("click", () => {
@@ -687,7 +729,7 @@ if (typeof document !== "undefined") {
     render();
   });
   $("fontSelect").addEventListener("change", (e) => { state.font = e.target.value; render(); });
-  $("mfBtn").addEventListener("click", () => {
+  $("mfBtn").addEventListener("click", () => safeDownload("3MF", () => {
     const objects = MeshEngine.buildModel(modelOptions("print"));
     const check = MeshEngine.validateMesh(objects);
     const bad = check.filter((r) => r.nan || r.degenerate);
@@ -696,27 +738,53 @@ if (typeof document !== "undefined") {
     $("status").textContent = bad.length
       ? "קובץ ה־3MF ירד, אבל נמצאה בעיית גאומטריה — בדוק ב־Bambu Studio."
       : "קובץ ה־3MF הצבעוני ירד ✓ פתח ב־Bambu Studio ושייך פילמנט לכל אובייקט.";
-  });
+  }));
 
-  $("scadBtn").addEventListener("click", () => {
+  $("scadBtn").addEventListener("click", () => safeDownload("OpenSCAD", () => {
     let scad = state.mode === "image" ? generateImageScad(state) : generateShapeScad(state);
     if (state.cap) scad += MeshEngine.capScad(state);
     download("clicker.scad", new Blob([scad], { type: "text/plain;charset=utf-8" }));
     $("status").textContent = "קובץ ה־OpenSCAD ירד ✓ כל צבע הוא מודול נפרד לשיוך ב־AMS.";
-  });
-  $("stlBtn").addEventListener("click", () => {
+  }));
+  $("stlBtn").addEventListener("click", () => safeDownload("STL", () => {
     const objects = MeshEngine.buildModel(modelOptions("print"));
     const tris = objects.flatMap((o) => o.triangles);
     download("clicker.stl", new Blob([trianglesToStl(tris)], { type: "model/stl" }));
     $("status").textContent = state.mode === "image"
       ? "קובץ ה־STL ירד ✓ אותו מודל בצבע אחד, כולל מכסה."
       : "קובץ ה־STL ירד ✓ צורה ומכסה בצבע אחד, בלי הטקסט (הטקסט ב־OpenSCAD).";
-  });
+  }));
   $("copyBtn").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(paramsText(state));
       $("status").textContent = "ההגדרות הועתקו ✓";
     } catch { $("status").textContent = paramsText(state); }
+  });
+
+  for (const id of ["previewCanvas", "shapeSvg"]) {
+    const el = $(id);
+    let dragging = null;
+    el.style.touchAction = "none";
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      dragging = e.clientX;
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (dragging === null) return;
+      e.preventDefault();
+      state.rotate = clamp(state.rotate + (e.clientX - dragging) * 0.4, -45, 45);
+      dragging = e.clientX;
+      if (state.mode === "image") drawPreview(); else drawShape();
+    });
+    const endDrag = () => { dragging = null; };
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+  }
+
+  window.addEventListener("error", (e) => {
+    const st = $("status");
+    if (st && !st.textContent) st.textContent = "שגיאה: " + (e.message || "לא ידועה");
   });
 
   render();

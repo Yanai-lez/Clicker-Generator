@@ -5,8 +5,8 @@
 // is unreachable (the 2D preview stays available).
 (function () {
   let renderer = null, scene = null, camera = null, group = null;
-  let theta = 0.6, phi = 0.9, dist = 150, target = null;
-  let ready = false, failed = false;
+  let theta = 0.6, phi = 0.9, dist = 150, fitDist = 150, target = null;
+  let ready = false, failed = false, lastRadius = 0;
 
   function init(canvas) {
     if (ready || failed) return ready;
@@ -17,7 +17,8 @@
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(42, 1.25, 1, 2000);
       target = new THREE.Vector3(0, 0, 4);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x334, 0.95));
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.25));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.45));
       const key = new THREE.DirectionalLight(0xffffff, 0.9);
       key.position.set(60, -40, 120);
       scene.add(key);
@@ -37,11 +38,13 @@
     let lastPinch = 0, lastMid = null;
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", (e) => {
-      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
     });
     const move = (e) => {
       if (!pointers.has(e.pointerId)) return;
+      e.preventDefault();
       const prev = pointers.get(e.pointerId);
       const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: prev.btn });
@@ -96,12 +99,24 @@
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       geo.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(obj.color), roughness: 0.55, metalness: 0.05,
+        color: new THREE.Color(obj.color), emissive: new THREE.Color(obj.color), emissiveIntensity: 0.18, roughness: 0.55, metalness: 0.05,
         flatShading: true,
       });
       group.add(new THREE.Mesh(geo, mat));
     }
-    if (fitMm) dist = clampDist(fitMm * 2.6);
+    // Frame the actual model bounds so it fills the view at any size.
+    const box = new THREE.Box3().setFromObject(group);
+    if (!box.isEmpty()) {
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      target.copy(center);
+      const radius = Math.max(size.x, size.y, size.z) / 2 || (fitMm || 48) / 2;
+      const vFov = camera.fov * Math.PI / 180;
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect || 1, 0.6));
+      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.08);
+      if (!lastRadius || Math.abs(radius - lastRadius) / lastRadius > 0.05) dist = fitDist;
+      lastRadius = radius;
+    } else if (fitMm) { fitDist = clampDist(fitMm * 2.2); dist = fitDist; }
     draw();
   }
 
@@ -109,7 +124,8 @@
     if (!ready) return;
     const canvas = renderer.domElement;
     const w = canvas.clientWidth || 640, h = canvas.clientHeight || 440;
-    if (canvas.width !== w * renderer.getPixelRatio()) {
+    if (Math.abs(canvas.width - Math.round(w * renderer.getPixelRatio())) > 1 ||
+        Math.abs(canvas.height - Math.round(h * renderer.getPixelRatio())) > 1) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -124,7 +140,7 @@
     renderer.render(scene, camera);
   }
 
-  function resetView() { theta = 0.6; phi = 0.9; if (target) target.set(0, 0, 4); draw(); }
+  function resetView() { theta = 0.6; phi = 0.9; dist = fitDist; draw(); }
 
   window.Preview3D = { init, setModel, draw, resetView, isReady: () => ready, hasFailed: () => failed };
 })();

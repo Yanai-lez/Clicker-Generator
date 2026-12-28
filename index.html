@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל קליקרים</title>
 <meta name="description" content="הופכים תמונה או שם לקליקר צבעוני להדפסה בתלת־ממד">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header>
@@ -23,10 +23,10 @@
     <canvas id="preview3d" width="640" height="440"></canvas>
     <canvas id="previewCanvas" width="640" height="520" hidden></canvas>
     <svg id="shapeSvg" viewBox="-160 -160 320 320" role="img" aria-label="תצוגת הקליקר" hidden>
-      <path id="shapePath" stroke="rgba(0,0,0,.25)" stroke-width="2"></path>
+      <g id="shapeGroup"><path id="shapePath" stroke="rgba(0,0,0,.25)" stroke-width="2"></path>
       <circle id="holeCircle" cx="0" cy="-60" r="9" fill="#141824" stroke="rgba(255,255,255,.4)" stroke-width="2"></circle>
       <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,.18)"></circle>
-      <text id="previewText" x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-weight="bold"></text>
+      <text id="previewText" x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-weight="bold" direction="rtl" unicode-bidi="plaintext"></text></g>
     </svg>
     <div class="row center">
       <button id="view3dBtn" class="active">🧊 תלת־ממד</button>
@@ -148,10 +148,10 @@
   </section>
 </main>
 
-<footer>נבנה על ידי ינאי · גרסה 3</footer>
+<footer>נבנה על ידי ינאי · גרסה 4</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js"></script>
-<script src="preview3d.js"></script>
-<script src="app.js"></script>
+<script src="mesh.js?v=4"></script>
+<script src="preview3d.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
