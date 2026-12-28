@@ -176,78 +176,78 @@ function fixBridges(cells, w, h) {
 
 // ---------- built-in pixel presets (original patterns) ----------
 const PRESETS = {
-  heart: { label: "לב", palette: ["#e63946"], rows: [
+  heart: { label: "Heart", palette: ["#e63946"], rows: [
     ".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX",
     ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."] },
-  smiley: { label: "סמיילי", palette: ["#ffd23f", "#222222"], rows: [
+  smiley: { label: "Smiley", palette: ["#ffd23f", "#222222"], rows: [
     "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
     "XoXXXXXoX", "XXoooooXX", ".XXXXXXX.", "..XXXXX.."] },
-  star: { label: "כוכב", palette: ["#ffb020"], rows: [
+  star: { label: "Star", palette: ["#ffb020"], rows: [
     "....X....", "....X....", "...XXX...", "XXXXXXXXX",
     ".XXXXXXX.", "..XXXXX..", ".XX...XX.", "XX.....XX"] },
-  bolt: { label: "ברק", palette: ["#ffe600", "#2563eb"], rows: [
+  bolt: { label: "Bolt", palette: ["#ffe600", "#2563eb"], rows: [
     "....XXXX.", "...XXXX..", "..XXXX...", ".XXXXXX..",
     "....XXX..", "...XXX...", "..XX.....", ".XX......"] },
-  crown: { label: "כתר", palette: ["#ffb020", "#e63946"], rows: [
+  crown: { label: "Crown", palette: ["#ffb020", "#e63946"], rows: [
     "X...X...X", "XX..X..XX", "XXX.X.XXX", "XXXXXXXXX",
     "XoXXoXXoX", "XXXXXXXXX", ".XXXXXXX.", "........."] },
-  mushroom: { label: "פטרייה", palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
+  mushroom: { label: "Mushroom", palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
     "..XXXXX..", ".XoXXXoX.", "XXoXXXoXX", "XXXXXXXXX",
     "...bbb...", "...bbb...", "..bbbbb..", "........."] },
-  rocket: { label: "רקטה", palette: ["#cbd5e1", "#e63946", "#2563eb"], rows: [
+  rocket: { label: "Rocket", palette: ["#cbd5e1", "#e63946", "#2563eb"], rows: [
     "....X....", "...XXX...", "...XoX...", "...XXX...",
     "..XXXXX..", ".ooXXXoo.", "oo.XXX.oo", "....b...."] },
-  cat: { label: "חתול", palette: ["#f59e0b", "#222222"], rows: [
+  cat: { label: "Cat", palette: ["#f59e0b", "#222222"], rows: [
     "XX.....XX", "XXX...XXX", "XXXXXXXXX", "XoXXXXXoX",
     "XXXXXXXXX", "XXXoooXXX", ".XXXXXXX.", "..X...X.."] },
-  flower: { label: "פרח", palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
+  flower: { label: "Flower", palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
     "..XX.XX..", ".XXXXXXX.", "XX.ooo.XX", "XX.ooo.XX",
     ".XXXXXXX.", "..XX.XX..", "....b....", "...bbb..."] },
-  ghost: { label: "רוח", palette: ["#e2e8f0", "#222222"], rows: [
+  ghost: { label: "Ghost", palette: ["#e2e8f0", "#222222"], rows: [
     "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
     "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "X.XX.XX.X"] },
-  dice: { label: "קובייה", palette: ["#f1f5f9", "#e63946"], rows: [
+  dice: { label: "Dice", palette: ["#f1f5f9", "#e63946"], rows: [
     "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "XXXXoXXXX",
     "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "........."] },
-  note: { label: "תו", palette: ["#8b5cf6"], rows: [
+  note: { label: "Note", palette: ["#8b5cf6"], rows: [
     ".....XXXX", ".....X..X", ".....X...", ".....X...",
     ".....X...", "..XXXX...", ".XXXXXX..", "..XXXX..."] },
-  snowflake: { label: "פתית שלג", palette: ["#38bdf8"], rows: [
+  snowflake: { label: "Snowflake", palette: ["#38bdf8"], rows: [
     "X...X...X", ".X..X..X.", "..X.X.X..", "...XXX...",
     "XXXXXXXXX", "...XXX...", "..X.X.X..", ".X..X..X."] },
-  pumpkin: { label: "דלעת", palette: ["#f97316", "#222222", "#22c55e"], rows: [
+  pumpkin: { label: "Pumpkin", palette: ["#f97316", "#222222", "#22c55e"], rows: [
     "....b....", "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX",
     "XXXXXXXXX", "XooXXXooX", ".XoooooX.", "..XXXXX.."] },
-  tree: { label: "עץ", palette: ["#16a34a", "#f59e0b", "#8d6e63"], rows: [
+  tree: { label: "Tree", palette: ["#16a34a", "#f59e0b", "#8d6e63"], rows: [
     "....o....", "...XXX...", "..XXXXX..", ".XXXXXXX.",
     "XXXXXXXXX", "..XXXXX..", "....b....", "...bbb..."] },
-  egg: { label: "ביצה", palette: ["#ec4899", "#ffd23f", "#38bdf8"], rows: [
+  egg: { label: "Egg", palette: ["#ec4899", "#ffd23f", "#38bdf8"], rows: [
     "...XXX...", "..XoXoX..", ".XXXXXXX.", "XbXbXbXbX",
     "XXXXXXXXX", ".XoXoXoX.", "..XXXXX..", "...XXX..."] },
-  dreidel: { label: "סביבון", palette: ["#2563eb", "#ffd23f"], rows: [
+  dreidel: { label: "Dreidel", palette: ["#2563eb", "#ffd23f"], rows: [
     "....X....", "...XXX...", ".XXXXXXX.", "XXoXXXoXX",
     "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "....X...."] },
-  soccer: { label: "כדורגל", palette: ["#f8fafc", "#222222"], rows: [
+  soccer: { label: "Soccer", palette: ["#f8fafc", "#222222"], rows: [
     "..XXXXX..", ".XXoXoXX.", "XoXXXXXoX", "XXXoooXXX",
     "XoXXXXXoX", ".XXoXoXX.", "..XXXXX..", "........."] },
-  paw: { label: "כף רגל", palette: ["#8d6e63"], rows: [
+  paw: { label: "Paw", palette: ["#8d6e63"], rows: [
     ".XX...XX.", "XXX...XXX", ".XX...XX.", "XX.....XX",
     "XXX...XXX", ".XXXXXXX.", "XXXXXXXXX", ".XXXXXXX."] },
-  butterfly: { label: "פרפר", palette: ["#8b5cf6", "#ec4899"], rows: [
+  butterfly: { label: "Butterfly", palette: ["#8b5cf6", "#ec4899"], rows: [
     "XX..X..XX", "XXX.X.XXX", "XoXXoXXoX", ".XXXXXXX.",
     ".XXXXXXX.", "XoXXoXXoX", "XXX.X.XXX", "XX..X..XX"] },
-  sun: { label: "שמש", palette: ["#ffd23f", "#f97316"], rows: [
+  sun: { label: "Sun", palette: ["#ffd23f", "#f97316"], rows: [
     "X...X...X", ".X.XXX.X.", "..XoXoX..", "XXoooooXX",
     "XXoooooXX", "..XoXoX..", ".X.XXX.X.", "X...X...X"] },
-  moon: { label: "ירח", palette: ["#ffd23f"], rows: [
+  moon: { label: "Moon", palette: ["#ffd23f"], rows: [
     "...XXXX..", "..XX.....", ".XX......", ".XX......",
     ".XX......", "..XX.....", "...XXXX..", "........."] },
 };
 const PRESET_CATEGORIES = {
-  "הכול": null,
-  "חגים": ["snowflake", "pumpkin", "tree", "egg", "dreidel", "crown"],
-  "חמוד": ["heart", "smiley", "cat", "flower", "ghost", "mushroom", "paw", "butterfly"],
-  "סמלים": ["star", "bolt", "note", "dice", "rocket", "soccer", "sun", "moon"],
+  "All": null,
+  "Holidays": ["snowflake", "pumpkin", "tree", "egg", "dreidel", "crown"],
+  "Cute": ["heart", "smiley", "cat", "flower", "ghost", "mushroom", "paw", "butterfly"],
+  "Symbols": ["star", "bolt", "note", "dice", "rocket", "soccer", "sun", "moon"],
 };
 function presetCharIndex(ch) { return ch === "o" ? 1 : ch === "b" ? 2 : 0; }
 function presetGrid(name, targetW) {
@@ -264,12 +264,12 @@ function presetGrid(name, targetW) {
 
 // ---------- shapes & fonts ----------
 const BODY_SHAPES = [
-  ["outline", "מתאר"], ["rounded", "מעוגל"], ["circle", "עיגול"],
-  ["square", "ריבוע"], ["heart", "לב"], ["star", "כוכב"],
-  ["polygon", "מצולע"], ["shield", "מגן"], ["arch", "קשת"],
-  ["hexagon", "משושה"], ["diamond", "יהלום"], ["oval", "אליפסה"],
-  ["triangle", "משולש"], ["cloud", "ענן"], ["rectangle", "מלבן"],
-  ["octagon", "מתומן"], ["drop", "טיפה"], ["flower", "פרח"],
+  ["outline", "Outline"], ["rounded", "Rounded"], ["circle", "Circle"],
+  ["square", "Square"], ["heart", "Heart"], ["star", "Star"],
+  ["polygon", "Polygon"], ["shield", "Shield"], ["arch", "Arch"],
+  ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["oval", "Oval"],
+  ["triangle", "Triangle"], ["cloud", "Cloud"], ["rectangle", "Rectangle"],
+  ["octagon", "Octagon"], ["drop", "Drop"], ["flower", "Flower"],
 ];
 const SHAPES = BODY_SHAPES.map(([s]) => s).filter((s) => s !== "rounded" && s !== "outline");
 const FONTS = {
@@ -443,10 +443,10 @@ function makeElement(type, props) {
 }
 function defaultState() {
   const heart = makeElement("shape", {
-    name: "לב", shape: "heart", color: "#e63946", size: 25, y: 7.5,
+    name: "Heart", shape: "heart", color: "#e63946", size: 25, y: 7.5,
   });
   const text = makeElement("text", {
-    name: "טקסט", text: "ינאי", color: "#1d4ed8", size: 10.5, y: -13.5,
+    name: "Text", text: "Yanai", color: "#1d4ed8", size: 10.5, y: -13.5,
   });
   return {
     version: 5, customized: false,
@@ -489,7 +489,7 @@ function serializeState(state) {
 }
 function deserializeState(json) {
   const s = typeof json === "string" ? JSON.parse(json) : json;
-  if (!s || !s.body || !Array.isArray(s.elements)) throw new Error("קובץ פרויקט לא תקין");
+  if (!s || !s.body || !Array.isArray(s.elements)) throw new Error("Invalid project file");
   const d = defaultState();
   const out = {
     version: 5,
@@ -611,13 +611,13 @@ module body() {
 function paramsText(state, grid) {
   const b = state.body;
   return [
-    `גוף: ${b.width}×${b.depth} מ"מ, עובי ${b.thickness} מ"מ`,
-    `צבע גוף: ${b.color}`,
-    `חור למתג MX: ${b.mx ? "כן" : "לא"}`,
-    `חור למחזיק מפתחות: ${b.keychain ? "כן (" + b.keychainPos + ")" : "לא"}`,
-    `מכסה עם גזע: ${b.cap ? "כן" : "לא"}`,
-    `אלמנטים: ${state.elements.filter((e) => e.visible).map((e) => e.name).join(", ") || "אין"}`,
-    `צבעי ציור: ${grid.palette.join(", ") || "אין"}`,
+    `Body: ${b.width}×${b.depth} mm, thickness ${b.thickness} mm`,
+    `Body color: ${b.color}`,
+    `MX hole: ${b.mx ? "Yes" : "No"}`,
+    `Keychain hole: ${b.keychain ? "Yes (" + b.keychainPos + ")" : "No"}`,
+    `Cap with stem: ${b.cap ? "Yes" : "No"}`,
+    `Elements: ${state.elements.filter((e) => e.visible).map((e) => e.name).join(", ") || "None"}`,
+    `Artwork colors: ${grid.palette.join(", ") || "None"}`,
   ].join("\n");
 }
 function trianglesToStl(tris) {
@@ -708,7 +708,7 @@ if (typeof document !== "undefined") {
   let state = defaultState();
   const ui = { view3d: false, zoom: 1, grid: false, snap: true,
     section: "shape", plate: 256, exploded: false, showSwitch: false,
-    cut: false, importedModel: null, category: "הכול" };
+    cut: false, importedModel: null, category: "All" };
   const imageCache = new Map(); // element id -> HTMLImageElement
   let grid = { w: 1, h: 1, cells: [-1], palette: [] };
   let bottomGrid = null;
@@ -1219,7 +1219,7 @@ if (typeof document !== "undefined") {
     catch (e) { ok = false; console.error("3D init failed:", e); }
     if (!ok) {
       ui.view3d = false;
-      status("התצוגה התלת־ממדית לא נטענה, מוצגת עריכה דו־ממדית.");
+      status("The 3D view did not load; showing 2D edit.");
       return false;
     }
     try {
@@ -1232,7 +1232,7 @@ if (typeof document !== "undefined") {
     } catch (e) {
       console.error("3D preview failed:", e);
       ui.view3d = false;
-      status("התצוגה התלת־ממדית נכשלה (" + (e && e.message ? e.message : e) + "), מוצגת עריכה דו־ממדית.");
+      status("The 3D view failed (" + (e && e.message ? e.message : e) + "), showing 2D edit.");
       return false;
     }
     return true;
@@ -1253,7 +1253,7 @@ if (typeof document !== "undefined") {
       });
       input.addEventListener("change", () => commit());
       const cap = document.createElement("div");
-      cap.textContent = "צבע " + (i + 1);
+      cap.textContent = "Color " + (i + 1);
       wrap.append(input, cap);
       box.append(wrap);
     });
@@ -1274,18 +1274,18 @@ if (typeof document !== "undefined") {
         btn.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
         row.appendChild(btn);
       };
-      mk(el.visible ? "◉" : "○", "הצג/הסתר", () => { el.visible = !el.visible; commit(); });
-      mk("↑", "שכבה למעלה", () => moveLayer(el, 1));
-      mk("↓", "שכבה למטה", () => moveLayer(el, -1));
-      mk("⧉", "שכפל", () => duplicateElement(el));
-      mk("✕", "מחק", () => deleteElement(el));
+      mk(el.visible ? "◉" : "○", "Show/hide", () => { el.visible = !el.visible; commit(); });
+      mk("↑", "Layer up", () => moveLayer(el, 1));
+      mk("↓", "Layer down", () => moveLayer(el, -1));
+      mk("⧉", "Duplicate", () => duplicateElement(el));
+      mk("✕", "Delete", () => deleteElement(el));
       row.addEventListener("click", () => { state.selectedId = el.id; render(); });
       list.appendChild(row);
     });
     if (!state.elements.length) {
       const box = document.createElement("div");
       box.className = "layers-empty";
-      box.innerHTML = "<p class='note'>אין אלמנטים עדיין. התחילו מאחת האפשרויות:</p>";
+      box.innerHTML = "<p class='note'>No elements yet. Start with one of the options:</p>";
       const actions = document.createElement("div");
       actions.className = "row";
       const mkAction = (label, fn) => {
@@ -1294,12 +1294,12 @@ if (typeof document !== "undefined") {
         btn.addEventListener("click", fn);
         actions.appendChild(btn);
       };
-      mkAction("עיצוב מוכן", () => loadPreset("heart"));
-      mkAction("העלה תמונה", () => $("imageInput").click());
-      mkAction("הוסף טקסט", () => addElement(makeElement("text", {
-        name: "טקסט", text: "השם שלי", color: "#2563eb", size: 11, y: -12,
+      mkAction("Ready-made", () => loadPreset("heart"));
+      mkAction("Upload image", () => $("imageInput").click());
+      mkAction("Add text", () => addElement(makeElement("text", {
+        name: "Text", text: "My name", color: "#2563eb", size: 11, y: -12,
       })));
-      mkAction("איפוס לברירת מחדל", () => resetToDefault());
+      mkAction("Reset to default", () => resetToDefault());
       box.appendChild(actions);
       list.appendChild(box);
     }
@@ -1314,7 +1314,7 @@ if (typeof document !== "undefined") {
   function duplicateElement(el) {
     const copy = makeElement(el.type, JSON.parse(JSON.stringify(el)));
     copy.id = uid();
-    copy.name = el.name + " (עותק)";
+    copy.name = el.name + " (copy)";
     copy.x += 3; copy.y -= 3;
     state.elements.push(copy);
     state.selectedId = copy.id;
@@ -1360,7 +1360,7 @@ if (typeof document !== "undefined") {
         Math.max(0, b.depth / 2 - Math.min(hh, b.depth / 2)));
       if (nx !== el.x || ny !== el.y) { el.x = nx; el.y = ny; changed = true; }
     }
-    if (changed && notify) status("הטקסט הותאם לגוף כדי שלא יגלוש החוצה.");
+    if (changed && notify) status("Text was fitted to the body so it doesn't overflow.");
     return changed;
   }
 
@@ -1378,9 +1378,9 @@ if (typeof document !== "undefined") {
     $("bgTolRange").value = a.bgTolerance;
     $("bgTolLabel").textContent = a.bgTolerance;
     $("smoothToggle").classList.toggle("active", a.smooth);
-    $("smoothToggle").textContent = a.smooth ? "החלק פיקסלים בודדים ✓" : "החלק פיקסלים בודדים";
+    $("smoothToggle").textContent = a.smooth ? "Smooth single pixels ✓" : "Smooth single pixels";
     $("lockToggle").classList.toggle("active", a.lock);
-    $("lockToggle").textContent = a.lock ? "נעול לצבעי פילמנט ✓" : "נעל לצבעי פילמנט";
+    $("lockToggle").textContent = a.lock ? "Locked to filament colors ✓" : "Lock to filament colors";
     $("sizeRange").value = b.width;
     $("widthLabel").textContent = b.width;
     $("depthRange").value = b.depth;
@@ -1391,13 +1391,13 @@ if (typeof document !== "undefined") {
     $("pixelHeightLabel").textContent = b.artHeight;
     $("bodyColor").value = b.color;
     $("mxToggle").classList.toggle("active", b.mx);
-    $("mxToggle").textContent = b.mx ? "חור למתג Cherry MX ✓" : "חור למתג Cherry MX";
+    $("mxToggle").textContent = b.mx ? "Cherry MX switch hole ✓" : "Cherry MX switch hole";
     $("holeToggle").classList.toggle("active", b.keychain);
-    $("holeToggle").textContent = b.keychain ? "חור למחזיק מפתחות ✓" : "חור למחזיק מפתחות";
+    $("holeToggle").textContent = b.keychain ? "Keychain hole ✓" : "Keychain hole";
     $("holePos").value = b.keychainPos;
     $("holePosWrap").style.opacity = b.keychain ? "1" : ".45";
     $("capToggle").classList.toggle("active", b.cap);
-    $("capToggle").textContent = b.cap ? "מכסה + גזע Cherry MX ✓" : "מכסה + גזע Cherry MX";
+    $("capToggle").textContent = b.cap ? "Cap + Cherry MX stem ✓" : "Cap + Cherry MX stem";
     $("capColor").value = b.capColor;
     document.querySelectorAll("[data-body-shape]").forEach((btn) =>
       btn.classList.toggle("active", btn.dataset.bodyShape === b.shape));
@@ -1407,9 +1407,9 @@ if (typeof document !== "undefined") {
     $("snapToggle").classList.toggle("active", ui.snap);
     $("zoomLabel").textContent = Math.round(ui.zoom * 100) + "%";
     $("sizeLabel").textContent =
-      `${b.width}×${b.depth} מ"מ · ${grid.palette.length} צבעים · ${state.elements.filter((e) => e.visible).length} אלמנטים`;
+      `${b.width}×${b.depth} mm · ${grid.palette.length} colors · ${state.elements.filter((e) => e.visible).length} elements`;
     $("lockSizeToggle").classList.toggle("active", b.lockSize);
-    $("lockSizeToggle").textContent = b.lockSize ? "יחס גודל נעול ✓" : "נעל יחס גודל";
+    $("lockSizeToggle").textContent = b.lockSize ? "Size ratio locked ✓" : "Lock size ratio";
     $("artRotRange").value = state.art.rotation || 0;
     $("artRotLabel").textContent = state.art.rotation || 0;
     $("polygonSidesWrap").hidden = b.shape !== "polygon";
@@ -1431,16 +1431,16 @@ if (typeof document !== "undefined") {
     $("assembledBtn").classList.toggle("active", !ui.exploded);
     $("explodedBtn").classList.toggle("active", ui.exploded);
     $("switchToggle").classList.toggle("active", ui.showSwitch);
-    $("switchToggle").textContent = ui.showSwitch ? "הסתר מתג MX" : "הצג מתג MX";
+    $("switchToggle").textContent = ui.showSwitch ? "Hide MX switch" : "Show MX switch";
     $("cutToggle").classList.toggle("active", ui.cut);
-    $("cutToggle").textContent = ui.cut ? "סגור חיתוך" : "חתוך פתוח";
+    $("cutToggle").textContent = ui.cut ? "Close cut" : "Cut open";
     for (const id of ["assembledBtn", "explodedBtn", "switchToggle", "cutToggle", "plateSelect"]) {
       $(id).disabled = !ui.view3d;
-      $(id).title = ui.view3d ? "" : "זמין בתצוגת תלת־ממד";
+      $(id).title = ui.view3d ? "" : "Available in 3D view";
     }
     for (const id of ["gridToggle", "snapToggle", "zoomInBtn", "zoomOutBtn"]) {
       $(id).disabled = ui.view3d;
-      $(id).title = ui.view3d ? "זמין בעריכת 2D" : "";
+      $(id).title = ui.view3d ? "Available in 2D edit" : "";
     }
     $("hueRange").value = state.art.hue; $("hueLabel").textContent = state.art.hue;
     $("gammaRange").value = state.art.gamma; $("gammaLabel").textContent = state.art.gamma;
@@ -1448,12 +1448,12 @@ if (typeof document !== "undefined") {
     $("holesToggle").classList.toggle("active", state.art.fillHoles);
     $("bridgeToggle").classList.toggle("active", state.art.bridge);
     $("cutArtToggle").classList.toggle("active", state.art.cutToShape);
-    $("cutArtToggle").textContent = state.art.cutToShape ? "חתוך לפי צורת הגוף ✓" : "חתוך לפי צורת הגוף";
+    $("cutArtToggle").textContent = state.art.cutToShape ? "Cut to body shape ✓" : "Cut to body shape";
     $("textureStrength").value = b.texture.strength;
     $("textureStrengthLabel").textContent = b.texture.strength;
     $("rimRange").value = b.rimHeight; $("rimLabel").textContent = b.rimHeight;
     $("hollowToggle").classList.toggle("active", b.hollow);
-    $("hollowToggle").textContent = b.hollow ? "בסיס חלול ✓" : "בסיס חלול";
+    $("hollowToggle").textContent = b.hollow ? "Hollow base ✓" : "Hollow base";
     $("switchType").value = b.switchType;
     $("socketRotRange").value = b.socketRotation;
     $("socketRotLabel").textContent = b.socketRotation;
@@ -1525,7 +1525,7 @@ if (typeof document !== "undefined") {
     state.selectedId = el.id;
     state.art.paletteOverrides = [];
     commit();
-    status("העיצוב המוכן נטען ✓ אפשר להזיז אותו ולשנות גודל.");
+    status("Ready-made design loaded ✓ you can move and resize it.");
   }
   function presetThumb(name) {
     // clean drawn thumbnail from the preset pattern itself (no emoji)
@@ -1574,20 +1574,20 @@ if (typeof document !== "undefined") {
     $("blocksGrid").appendChild(presetButton(name, true)));
   renderSeasonal();
   const ICON_LIBRARY = [
-    ["★", "כוכב star"], ["♥", "לב heart love"], ["⚡", "ברק bolt lightning"],
-    ["☀", "שמש sun"], ["☾", "ירח moon"], ["✿", "פרח flower"],
-    ["♫", "מוזיקה תו music note"], ["⚽", "כדורגל soccer ball"],
-    ["✈", "מטוס plane"], ["♞", "שחמט סוס chess knight"], ["♜", "שחמט צריח rook"],
-    ["⚙", "גלגל שיניים gear settings"], ["✚", "פלוס plus"], ["➤", "חץ arrow"],
-    ["☁", "ענן cloud"], ["❄", "שלג snow"], ["♨", "אש חם fire hot"],
-    ["⚓", "עוגן anchor"], ["✂", "מספריים scissors"], ["✎", "עיפרון pencil"],
-    ["⌂", "בית home house"], ["☎", "טלפון phone"], ["✉", "מכתב מייל mail"],
-    ["♛", "מלכה crown queen"], ["♚", "מלך king"], ["☮", "שלום peace"],
-    ["☯", "יין יאנג yin yang"], ["⚖", "מאזניים scale"], ["♻", "מחזור recycle"],
-    ["⚠", "אזהרה warning"], ["✔", "וי check"], ["✖", "איקס x"],
-    ["➕", "פלוס plus"], ["➖", "מינוס minus"], ["∞", "אינסוף infinity"],
-    ["♪", "תו music"], ["♟", "שחמט חייל pawn"], ["✦", "ניצוץ sparkle"],
-    ["❀", "פרח flower"], ["☼", "שמש sun"], ["♡", "לב heart"],
+    ["★", "star"], ["♥", "heart love"], ["⚡", "bolt lightning"],
+    ["☀", "sun"], ["☾", "moon"], ["✿", "flower"],
+    ["♫", "music note"], ["⚽", "soccer ball"],
+    ["✈", "plane"], ["♞", "chess knight"], ["♜", "chess rook"],
+    ["⚙", "gear settings"], ["✚", "plus"], ["➤", "arrow"],
+    ["☁", "cloud"], ["❄", "snow"], ["♨", "fire hot"],
+    ["⚓", "anchor"], ["✂", "scissors"], ["✎", "pencil"],
+    ["⌂", "home house"], ["☎", "phone"], ["✉", "mail"],
+    ["♛", "queen crown"], ["♚", "king"], ["☮", "peace"],
+    ["☯", "yin yang"], ["⚖", "scale"], ["♻", "recycle"],
+    ["⚠", "warning"], ["✔", "check"], ["✖", "x"],
+    ["➕", "plus"], ["➖", "minus"], ["∞", "infinity"],
+    ["♪", "music"], ["♟", "chess pawn"], ["✦", "sparkle"],
+    ["❀", "flower"], ["☼", "sun"], ["♡", "heart"],
   ];
   function renderIcons(filter) {
     const gridEl = $("iconGrid");
@@ -1600,12 +1600,12 @@ if (typeof document !== "undefined") {
       btn.title = keywords;
       btn.addEventListener("click", () => {
         addElement(makeElement("text", {
-          name: "אייקון " + glyph, text: glyph, color: "#334155", size: 16, y: 4,
+          name: "Icon " + glyph, text: glyph, color: "#334155", size: 16, y: 4,
         }));
       });
       gridEl.appendChild(btn);
     }
-    if (!gridEl.children.length) gridEl.innerHTML = "<p class='note'>לא נמצא אייקון.</p>";
+    if (!gridEl.children.length) gridEl.innerHTML = "<p class='note'>No icon found.</p>";
   }
   renderIcons("");
   $("iconSearch").addEventListener("input", (e) => renderIcons(e.target.value));
@@ -1630,11 +1630,11 @@ if (typeof document !== "undefined") {
 
   // ----- icon rail / sections (desktop) -----
   const SECTIONS = [
-    ["shape", "⬟", "צורה"], ["text", "T", "טקסט"], ["body", "▭", "גוף"],
-    ["texture", "≋", "מרקם"], ["colors", "◐", "צבעים"],
-    ["relief", "◭", "תבליט"], ["clicker", "◎", "קליקר"],
-    ["keychain", "⚿", "מחזיק"], ["bottom", "↓", "תחתית"],
-    ["fit", "⚖", "התאמה"], ["export", "⤓", "הורדה"],
+    ["shape", "⬟", "Shape"], ["text", "T", "Text"], ["body", "▭", "Body"],
+    ["texture", "≋", "Texture"], ["colors", "◐", "colors"],
+    ["relief", "◭", "Relief"], ["clicker", "◎", "Clicker"],
+    ["keychain", "⚿", "Keychain"], ["bottom", "↓", "Bottom"],
+    ["fit", "⚖", "Fit"], ["export", "⤓", "Download"],
   ];
   for (const [id, icon, label] of SECTIONS) {
     const btn = document.createElement("button");
@@ -1664,9 +1664,9 @@ if (typeof document !== "undefined") {
     });
   });
   $("importTextBtn").addEventListener("click", () => {
-    const txt = $("importText").value.trim() || "הטקסט שלי";
+    const txt = $("importText").value.trim() || "My text";
     addElement(makeElement("text", {
-      name: "טקסט: " + txt.slice(0, 12), text: txt,
+      name: "Text: " + txt.slice(0, 12), text: txt,
       color: "#2563eb", size: 11, y: -10,
     }));
   });
@@ -1677,7 +1677,7 @@ if (typeof document !== "undefined") {
     try { localStorage.removeItem("clicker-generator-v5"); } catch (e) {}
     pushHistory();
     render();
-    status("העיצוב אופס לברירת המחדל: לב אדום וטקסט כחול.");
+    status("Design reset to default: red heart and blue text.");
   }
   const resetBtn = $("resetDefaultBtn");
   if (resetBtn) resetBtn.addEventListener("click", resetToDefault);
@@ -1690,7 +1690,7 @@ if (typeof document !== "undefined") {
       const img = new Image();
       img.onload = () => {
         const el = makeElement("image", {
-          name: file.name.replace(/\.[^.]+$/, "").slice(0, 18) || "תמונה",
+          name: file.name.replace(/\.[^.]+$/, "").slice(0, 18) || "Image",
           src: reader.result,
           aspect: img.naturalWidth / Math.max(1, img.naturalHeight),
           size: Math.min(state.body.width, state.body.depth) * 0.78, y: 2,
@@ -1702,7 +1702,7 @@ if (typeof document !== "undefined") {
           state.art.paletteOverrides = [];
           commit();
         } else addElement(el);
-        status("התמונה נוספה ✓ גררו אותה למיקום הרצוי.");
+        status("Image added ✓ drag it to the position you want.");
       };
       img.src = reader.result;
     };
@@ -1732,9 +1732,9 @@ if (typeof document !== "undefined") {
         });
         imageCache.set(el.id, img);
         addElement(el);
-        status("ה־SVG נוסף כשכבה ✓");
+        status("SVG added as a layer ✓");
       };
-      img.onerror = () => status("לא הצלחתי לקרוא את קובץ ה־SVG.");
+      img.onerror = () => status("Could not read the SVG file.");
       img.src = src;
     });
   });
@@ -1768,9 +1768,9 @@ if (typeof document !== "undefined") {
       triangles: moved,
     };
     $("modelInfo").textContent =
-      `${modelState.name}: ${modelState.tris.length} משולשים, ${size.map((v) => v.toFixed(1)).join("×")} מ"מ` +
-      (modelState.hollow ? " · חלול (תצוגה)" : " · מלא") +
-      ". מוצג ליד הקליקר להשוואה, לא חלק מההדפסה.";
+      `${modelState.name}: ${modelState.tris.length} triangles, ${size.map((v) => v.toFixed(1)).join("×")} mm` +
+      (modelState.hollow ? " · hollow (view)" : " · solid") +
+      ". Shown next to the clicker for comparison, not part of the print.";
     ui.view3d = true;
     render();
   }
@@ -1820,7 +1820,7 @@ if (typeof document !== "undefined") {
     if (/\.obj$/i.test(file.name)) tris = parseObj(new TextDecoder().decode(buf));
     else if (/\.3mf$/i.test(file.name)) tris = await read3mf(buf);
     else tris = parseStl(buf);
-    if (!tris.length) { status("לא נמצאו משולשים בקובץ המודל."); return; }
+    if (!tris.length) { status("No triangles found in the model file."); return; }
     modelState.tris = tris;
     modelState.name = file.name;
     applyImportedModel();
@@ -1833,7 +1833,7 @@ if (typeof document !== "undefined") {
       else if (kind === "heart") MeshEngine.addPrism(tris, heartPoints(34), 0, 10);
       else MeshEngine.addPrism(tris, starPoints(18, 8), 0, 10);
       modelState.tris = tris;
-      modelState.name = "דוגמה: " + kind;
+      modelState.name = "Example: " + kind;
       applyImportedModel();
     });
   });
@@ -1929,16 +1929,16 @@ if (typeof document !== "undefined") {
       blocks.cells[y * blocks.w + x] = src.cells[sy * src.w + sx];
     }
     blocksPush(); drawBlocks();
-    status("הציור הנוכחי יובא לבלוקים ✓");
+    status("Current artwork imported as blocks ✓");
   });
   $("blocksApplyBtn").addEventListener("click", () => {
-    if (!blocks.cells.some((c) => c >= 0)) { status("ציירו משהו בבלוקים קודם."); return; }
+    if (!blocks.cells.some((c) => c >= 0)) { status("Draw something with blocks first."); return; }
     addElement(makeElement("blocks", {
-      name: "בלוקים",
+      name: "Blocks",
       size: Math.min(state.body.width, state.body.depth) * 0.8, y: 2,
       blocks: { w: blocks.w, h: blocks.h, cells: blocks.cells.slice(), palette: blocks.palette.slice() },
     }));
-    status("הבלוקים נוספו לקליקר ✓");
+    status("Blocks added to clicker ✓");
   });
   (() => {
     const cv = $("blocksCanvas");
@@ -2021,18 +2021,18 @@ if (typeof document !== "undefined") {
   });
   $("addTextBtn").addEventListener("click", () => {
     addElement(makeElement("text", {
-      name: "טקסט", text: "השם שלי", color: "#2563eb", size: 11, y: -12,
+      name: "Text", text: "My name", color: "#2563eb", size: 11, y: -12,
     }));
   });
   $("addShapeBtn").addEventListener("click", () => {
     addElement(makeElement("shape", {
-      name: "צורה", shape: "star", color: "#ffb020", size: 20, y: 4,
+      name: "Shape", shape: "star", color: "#ffb020", size: 20, y: 4,
     }));
   });
   $("addIconBtn").addEventListener("click", () => {
     const glyph = ICONS[iconCycle++ % ICONS.length];
     addElement(makeElement("text", {
-      name: "אייקון " + glyph, text: glyph, color: "#8b5cf6", size: 16, y: 4,
+      name: "Icon " + glyph, text: glyph, color: "#8b5cf6", size: 16, y: 4,
     }));
   });
 
@@ -2045,7 +2045,7 @@ if (typeof document !== "undefined") {
   };
   $("elText").addEventListener("input", selProp((sel, e) => {
     sel.text = e.target.value;
-    sel.name = "טקסט: " + (e.target.value || "").slice(0, 12);
+    sel.name = "Text: " + (e.target.value || "").slice(0, 12);
     fitElementsToBody(true);
   }));
   $("elText").addEventListener("change", () => commit());
@@ -2183,7 +2183,7 @@ if (typeof document !== "undefined") {
   // theme / settings / help
   function setTheme(dark) {
     document.body.dataset.theme = dark ? "dark" : "";
-    $("themeBtn").textContent = dark ? "בהיר" : "כהה";
+    $("themeBtn").textContent = dark ? "Light" : "Dark";
     try { localStorage.setItem("clicker-theme", dark ? "dark" : "light"); } catch (e) {}
   }
   try { setTheme(localStorage.getItem("clicker-theme") === "dark"); } catch (e) {}
@@ -2205,7 +2205,7 @@ if (typeof document !== "undefined") {
     imageCache.clear();
     $("settingsDialog").close();
     commit();
-    status("העיצוב אופס.");
+    status("Design reset.");
   });
 
   // ----- view controls -----
@@ -2365,12 +2365,12 @@ if (typeof document !== "undefined") {
   }
   function safeDownload(label, fn) {
     try { fn(); }
-    catch (e) { status("ההורדה של " + label + " נכשלה: " + (e && e.message ? e.message : e)); }
+    catch (e) { status("Download of " + label + " failed: " + (e && e.message ? e.message : e)); }
   }
   $("saveBtn").addEventListener("click", () => {
     download("clicker-project.json",
       new Blob([serializeState(state)], { type: "application/json" }));
-    status("הפרויקט נשמר כקובץ ✓");
+    status("Project saved as a file ✓");
   });
   $("loadBtn").addEventListener("click", () => $("loadInput").click());
   $("loadInput").addEventListener("change", (e) => {
@@ -2382,8 +2382,8 @@ if (typeof document !== "undefined") {
         state = deserializeState(txt);
         imageCache.clear();
         commit();
-        status("הפרויקט נטען ✓");
-      } catch (err) { status("לא הצלחתי לפתוח את הקובץ: " + err.message); }
+        status("Project loaded ✓");
+      } catch (err) { status("Could not open the file: " + err.message); }
     });
   });
   async function shareLink() {
@@ -2394,19 +2394,19 @@ if (typeof document !== "undefined") {
         const slim = JSON.parse(serializeState(state));
         slim.elements.forEach((el) => { if (el.src) el.src = null; });
         code = encodeShare(deserializeState(slim));
-        status("הקישור הועתק, אבל בלי התמונה עצמה כי היא גדולה מדי לקישור.");
+        status("Link copied, but without the image itself because it is too large for a link.");
       }
-    } catch (e) { status("יצירת הקישור נכשלה."); return; }
+    } catch (e) { status("Could not create the link."); return; }
     const url = location.origin + location.pathname + "#d=" + code;
     try {
       await navigator.clipboard.writeText(url);
       if (!status) return;
-      if (!$("status").textContent.includes("בלי התמונה")) {
-        status("הקישור לעיצוב הועתק ✓ פתחו אותו במחשב לעריכה מלאה.");
+      if (!$("status").textContent.includes("without the image")) {
+        status("Design link copied ✓ open it on a computer for full editing.");
       }
     } catch (e) {
       location.hash = "d=" + code;
-      status("הקישור נמצא בשורת הכתובת, אפשר להעתיק אותו.");
+      status("The link is in the address bar; you can copy it.");
     }
   }
   $("shareBtn").addEventListener("click", shareLink);
@@ -2420,8 +2420,8 @@ if (typeof document !== "undefined") {
     download("clicker.3mf", new Blob([MeshEngine.generate3mf(objects, "Clicker")],
       { type: "model/3mf" }));
     status(bad.length
-      ? "קובץ ה־3MF ירד, אבל נמצאה בעיית גאומטריה — בדקו ב־Bambu Studio."
-      : "קובץ ה־3MF הצבעוני ירד ✓ פתחו ב־Bambu Studio ושייכו פילמנט לכל אובייקט.");
+      ? "The 3MF downloaded, but a geometry issue was found — check it in Bambu Studio."
+      : "Color 3MF downloaded ✓ open it in Bambu Studio and assign a filament to each object.");
   }));
   $("scadBtn").addEventListener("click", () => safeDownload("OpenSCAD", () => {
     let scad = generateScad(state, grid);
@@ -2431,18 +2431,18 @@ if (typeof document !== "undefined") {
       });
     }
     download("clicker.scad", new Blob([scad], { type: "text/plain;charset=utf-8" }));
-    status("קובץ ה־OpenSCAD ירד ✓ כל צבע הוא מודול נפרד לשיוך ב־AMS.");
+    status("OpenSCAD file downloaded ✓ each color is a separate module for AMS assignment.");
   }));
   $("stlBtn").addEventListener("click", () => safeDownload("STL", () => {
     const objects = MeshEngine.buildModel(modelOptions("print"));
     const tris = objects.flatMap((o) => o.triangles);
     download("clicker.stl", new Blob([trianglesToStl(tris)], { type: "model/stl" }));
-    status("קובץ ה־STL ירד ✓ אותו מודל בצבע אחד, כולל מכסה וטקסט.");
+    status("STL downloaded ✓ the same model in one color, including cap and text.");
   }));
   $("copyBtn").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(paramsText(state, grid));
-      status("ההגדרות הועתקו ✓");
+      status("Settings copied ✓");
     } catch (e) { status(paramsText(state, grid)); }
   });
   $("exportTopBtn").addEventListener("click", () => {
@@ -2452,7 +2452,7 @@ if (typeof document !== "undefined") {
   });
 
   window.addEventListener("error", (e) => {
-    if (!$("status").textContent) status("שגיאה: " + (e.message || "לא ידועה"));
+    if (!$("status").textContent) status("Error: " + (e.message || "unknown"));
   });
 
   // exposed for tests / debugging

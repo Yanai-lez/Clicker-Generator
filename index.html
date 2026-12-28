@@ -1,28 +1,28 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl" translate="no" class="notranslate">
+<html lang="en" dir="ltr" class="notranslate">
 <head>
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>מחולל קליקרים</title>
-<meta name="description" content="מעצבים קליקר צבעוני מתמונה, לוגו, טקסט וצורות, ומורידים קובץ להדפסה בתלת־ממד">
+<title>Clicker Generator</title>
+<meta name="description" content="Design a multicolor clicker from an image, logo, text and shapes, and download a file for 3D printing">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="קליקרים">
+<meta name="apple-mobile-web-app-title" content="Clicker">
 <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.svg">
 <script>
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 13;
+window.APP_VERSION = 14;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -31,12 +31,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
 };
 (function () {
   try {
-    }
-    if (window.caches && caches.keys) {
-      caches.keys().then(function (keys) {
-        keys.forEach(function (k) { caches.delete(k); });
-      }).catch(function () {});
-    }
     fetch("version.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
@@ -59,308 +53,308 @@ window.versionDecision = function (running, remote, alreadyTried) {
   <div class="brand">
     <span class="brand-mark" aria-hidden="true">C</span>
     <div>
-      <h1>מחולל קליקרים</h1>
-      <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 13</span></p>
+      <h1>Clicker Generator</h1>
+      <p>Design, move, print · <span class="version-badge">version 14</span></p>
     </div>
   </div>
-  <button id="installBtn" class="primary" hidden>התקן את האפליקציה</button>
-  <nav class="toolbar desktop-only" aria-label="כלים">
-    <button id="undoBtn" title="בטל (Ctrl+Z)">↩בטל</button>
-    <button id="redoBtn" title="בצע שוב (Ctrl+Y)">↪שוב</button>
-    <button id="saveBtn">שמור פרויקט</button>
-    <button id="loadBtn">פתח פרויקט</button>
+  <button id="installBtn" class="primary" hidden>Install app</button>
+  <nav class="toolbar desktop-only" aria-label="Tools">
+    <button id="undoBtn" title="Undo (Ctrl+Z)">↩ Undo</button>
+    <button id="redoBtn" title="Redo (Ctrl+Y)">↪ Redo</button>
+    <button id="saveBtn">Save project</button>
+    <button id="loadBtn">Open project</button>
     <input id="loadInput" type="file" accept=".json,application/json" hidden>
-    <button id="shareBtn">קישור לעיצוב</button>
-    <button id="resetDefaultBtn" title="חזרה לעיצוב ברירת המחדל">עיצוב חדש</button>
-    <button id="themeBtn" title="מצב כהה/בהיר">כהה</button>
-    <button id="settingsBtn">הגדרות</button>
-    <button id="helpBtn">עזרה</button>
-    <button id="exportTopBtn" class="primary">הורד להדפסה</button>
+    <button id="shareBtn">Design link</button>
+    <button id="resetDefaultBtn" title="Back to default design">New design</button>
+    <button id="themeBtn" title="Dark/light mode">Dark</button>
+    <button id="settingsBtn">Settings</button>
+    <button id="helpBtn">Help</button>
+    <button id="exportTopBtn" class="primary">Download for print</button>
   </nav>
 </header>
 
-<p class="phone-note phone-only">גרסת טלפון מקוצרת: מעלים תמונה ורואים איך זה ייראה.<br>לעריכה מלאה והדפסה פתחו במחשב.</p>
+<p class="phone-note phone-only">Short phone version: upload an image and see how it looks.<br>Open on a computer for full editing and printing.</p>
 
-<p class="phone-note" id="iosInstallHint" hidden>להתקנה באייפון: לחצו על כפתור השיתוף ואז "הוספה למסך הבית".</p>
+<p class="phone-note" id="iosInstallHint" hidden>To install on iPhone: tap the Share button, then "Add to Home Screen".</p>
 
 <main class="layout">
   <!-- icon rail (desktop) -->
-  <nav class="rail desktop-only" aria-label="חלקי העורך" id="rail"></nav>
+  <nav class="rail desktop-only" aria-label="Editor sections" id="rail"></nav>
 
   <!-- controls -->
-  <aside class="panel controls-panel" aria-label="הגדרות">
+  <aside class="panel controls-panel" aria-label="Settings">
     <section class="card phone-keep" data-section="shape">
-      <h2>צורה וגודל</h2>
-      <label class="upload phone-only">העלה תמונה או לוגו
+      <h2>Shape & size</h2>
+      <label class="upload phone-only">Upload image or logo
         <input id="imageInputPhone" type="file" accept="image/*" hidden>
       </label>
-      <h3>עיצובים מוכנים</h3>
+      <h3>Ready-made designs</h3>
       <div class="row" id="presetRow"></div>
-      <h3 class="desktop-only">צורת הגוף</h3>
+      <h3 class="desktop-only">Body shape</h3>
       <div class="row desktop-only" id="bodyShapeRow"></div>
-      <label class="desktop-only" id="polygonSidesWrap" hidden>צלעות מצולע: <span id="polygonSidesLabel"></span>
+      <label class="desktop-only" id="polygonSidesWrap" hidden>Polygon sides: <span id="polygonSidesLabel"></span>
         <input id="polygonSides" type="range" min="5" max="10" step="1">
       </label>
-      <label>גודל בסיס: <span id="widthLabel"></span> מ"מ
+      <label>Base size: <span id="widthLabel"></span> mm
         <input id="sizeRange" type="range" min="28" max="90" step="1">
       </label>
       <div class="row desktop-only">
-        <button id="lockSizeToggle">נעל יחס גודל</button>
+        <button id="lockSizeToggle">Lock size ratio</button>
       </div>
-      <label class="desktop-only">סובב את כל הציור: <span id="artRotLabel"></span>°
+      <label class="desktop-only">Rotate all artwork: <span id="artRotLabel"></span>°
         <input id="artRotRange" type="range" min="-180" max="180" step="1">
       </label>
     </section>
 
     <section class="card desktop-only" data-section="text" id="elementCard">
-      <h2>טקסט ואלמנט נבחר</h2>
+      <h2>Text & selected element</h2>
       <div class="row">
-        <button id="addTextBtn">הוסף טקסט</button>
-        <button id="addShapeBtn">הוסף צורה</button>
-        <button id="addIconBtn">הוסף אייקון</button>
+        <button id="addTextBtn">Add text</button>
+        <button id="addShapeBtn">Add shape</button>
+        <button id="addIconBtn">Add icon</button>
       </div>
-      <p class="note" id="noSelectionNote">לחצו על אלמנט בתצוגה כדי להזיז, להגדיל ולסובב אותו. אפשר גם לגרור אותו ישירות.</p>
+      <p class="note" id="noSelectionNote">Click an element in the view to move, resize and rotate it. You can also drag it directly.</p>
       <div id="elementProps" hidden>
-        <label id="elTextWrap">טקסט
+        <label id="elTextWrap">Text
           <textarea id="elText" rows="2" maxlength="60"></textarea>
         </label>
-        <label id="elFontWrap">גופן
+        <label id="elFontWrap">Font
           <select id="elFont">
-            <option value="bold">עבה רגיל</option>
-            <option value="rounded">מעוגל</option>
-            <option value="serif">קלאסי</option>
-            <option value="mono">מכונת כתיבה</option>
-            <option value="hand">כתב יד</option>
+            <option value="bold">Bold</option>
+            <option value="rounded">Rounded</option>
+            <option value="serif">Classic</option>
+            <option value="mono">Typewriter</option>
+            <option value="hand">Handwriting</option>
           </select>
         </label>
-        <label id="elShapeWrap">צורה
+        <label id="elShapeWrap">Shape
           <select id="elShape"></select>
         </label>
-        <label id="elColorWrap">צבע <input id="elColor" type="color" value="#e63946"></label>
+        <label id="elColorWrap">Color <input id="elColor" type="color" value="#e63946"></label>
         <div id="elTextAdv">
-          <label>יישור
+          <label>Align
             <select id="elAlign">
-              <option value="center">מרכז</option><option value="right">ימין</option><option value="left">שמאל</option>
+              <option value="center">Center</option><option value="right">Right</option><option value="left">Left</option>
             </select>
           </label>
-          <label>מרווח שורות: <span id="elLineLabel"></span>
+          <label>Line spacing: <span id="elLineLabel"></span>
             <input id="elLineSpacing" type="range" min="0.8" max="2" step="0.1">
           </label>
-          <label>מרווח אותיות: <span id="elLetterLabel"></span>
+          <label>Letter spacing: <span id="elLetterLabel"></span>
             <input id="elLetterSpacing" type="range" min="-1" max="4" step="0.2">
           </label>
-          <label>קשת / עיקול: <span id="elCurveLabel"></span>
+          <label>Curve: <span id="elCurveLabel"></span>
             <input id="elCurve" type="range" min="-60" max="60" step="2">
           </label>
           <div class="row">
-            <button id="elWeightToggle">עבה</button>
-            <button id="elItalicToggle">נטוי</button>
-            <button id="elOutlineToggle">מתאר</button>
+            <button id="elWeightToggle">Bold</button>
+            <button id="elItalicToggle">Italic</button>
+            <button id="elOutlineToggle">Outline</button>
           </div>
-          <p class="note">אפשר לכתוב כמה שורות עם Enter בשדה הטקסט.</p>
+          <p class="note">Press Enter in the text box for multiple lines.</p>
         </div>
-        <label>גודל: <span id="elSizeLabel"></span> מ"מ
+        <label>Size: <span id="elSizeLabel"></span> mm
           <input id="elSize" type="range" min="6" max="80" step="1">
         </label>
-        <label>סיבוב: <span id="elRotLabel"></span>°
+        <label>Rotation: <span id="elRotLabel"></span>°
           <input id="elRot" type="range" min="-180" max="180" step="1">
         </label>
         <div class="grid2">
-          <label>מיקום X <input id="elX" type="number" step="1"></label>
-          <label>מיקום Y <input id="elY" type="number" step="1"></label>
+          <label>Position X <input id="elX" type="number" step="1"></label>
+          <label>Position Y <input id="elY" type="number" step="1"></label>
         </div>
         <div class="row">
-          <button id="elCenterBtn">למרכז</button>
-          <button id="elFlipXBtn">↔הפוך אופקי</button>
-          <button id="elFlipYBtn">↕הפוך אנכי</button>
-          <button id="elDupBtn">שכפל</button>
-          <button id="elDelBtn" class="danger">מחק</button>
+          <button id="elCenterBtn">Center</button>
+          <button id="elFlipXBtn">↔ Flip horizontal</button>
+          <button id="elFlipYBtn">↕ Flip vertical</button>
+          <button id="elDupBtn">Duplicate</button>
+          <button id="elDelBtn" class="danger">Delete</button>
         </div>
       </div>
     </section>
 
     <section class="card phone-keep" data-section="body">
-      <h2>גוף</h2>
-      <label class="desktop-only">עומק: <span id="depthLabel"></span> מ"מ
+      <h2>Body</h2>
+      <label class="desktop-only">Depth: <span id="depthLabel"></span> mm
         <input id="depthRange" type="range" min="24" max="90" step="1">
       </label>
-      <label class="desktop-only">עובי גוף: <span id="thickLabel"></span> מ"מ
+      <label class="desktop-only">Body thickness: <span id="thickLabel"></span> mm
         <input id="thickRange" type="range" min="3" max="9" step="0.5">
       </label>
-      <label>צבע גוף <input id="bodyColor" type="color" value="#ffffff"></label>
+      <label>Body color <input id="bodyColor" type="color" value="#ffffff"></label>
       <div class="row desktop-only" id="bodyPalette"></div>
-      <label class="desktop-only">גובה שפה: <span id="rimLabel"></span> מ"מ
+      <label class="desktop-only">Rim height: <span id="rimLabel"></span> mm
         <input id="rimRange" type="range" min="0" max="3" step="0.5">
       </label>
       <div class="row desktop-only">
-        <button id="hollowToggle">בסיס חלול</button>
-        <button id="mirrorArtBtn">שיקוף הציור</button>
+        <button id="hollowToggle">Hollow base</button>
+        <button id="mirrorArtBtn">Mirror artwork</button>
       </div>
     </section>
 
     <section class="card desktop-only" data-section="texture">
-      <h2>מרקם</h2>
+      <h2>Texture</h2>
       <div class="row" id="textureRow">
-        <button data-texture="none">בלי</button>
-        <button data-texture="dots">נקודות</button>
-        <button data-texture="lines">קווים</button>
-        <button data-texture="grid">רשת</button>
-        <button data-texture="checker">משבצות</button>
-        <button data-texture="waves">גלים</button>
+        <button data-texture="none">None</button>
+        <button data-texture="dots">Dots</button>
+        <button data-texture="lines">Lines</button>
+        <button data-texture="grid">Grid</button>
+        <button data-texture="checker">Checker</button>
+        <button data-texture="waves">Waves</button>
       </div>
-      <label>צבע מרקם <input id="textureColor" type="color" value="#dbeafe"></label>
-      <label>מרווח מרקם: <span id="textureGapLabel"></span> מ"מ
+      <label>Texture color <input id="textureColor" type="color" value="#dbeafe"></label>
+      <label>Texture gap: <span id="textureGapLabel"></span> mm
         <input id="textureGap" type="range" min="3" max="12" step="0.5">
       </label>
-      <label>חוזק מרקם: <span id="textureStrengthLabel"></span>%
+      <label>Texture strength: <span id="textureStrengthLabel"></span>%
         <input id="textureStrength" type="range" min="20" max="100" step="5">
       </label>
-      <p class="note">המרקם מצויר על הגוף מתחת לציור, באותו גובה תבליט.</p>
+      <p class="note">Texture is drawn on the body under the artwork, at the same relief height.</p>
     </section>
 
     <section class="card desktop-only" data-section="colors">
-      <h2>צבעים ואיכות ציור</h2>
-      <label>חדות: <span id="gridLabel"></span>
+      <h2>Colors & artwork quality</h2>
+      <label>Sharpness: <span id="gridLabel"></span>
         <input id="gridRange" type="range" min="24" max="80" step="4">
       </label>
-      <label>מספר צבעים מרבי: <span id="colorCountLabel"></span>
+      <label>Max colors: <span id="colorCountLabel"></span>
         <input id="colorCountRange" type="range" min="2" max="8" step="1">
       </label>
-      <label>בהירות: <span id="brightLabel"></span>
+      <label>Brightness: <span id="brightLabel"></span>
         <input id="brightRange" type="range" min="-80" max="80" step="5">
       </label>
-      <label>ניגודיות: <span id="contrastLabel"></span>
+      <label>Contrast: <span id="contrastLabel"></span>
         <input id="contrastRange" type="range" min="-80" max="80" step="5">
       </label>
-      <label>הסרת רקע בהיר, רגישות: <span id="bgTolLabel"></span>
+      <label>Remove light background, sensitivity: <span id="bgTolLabel"></span>
         <input id="bgTolRange" type="range" min="0" max="60" step="2">
       </label>
-      <label>גוון (Hue): <span id="hueLabel"></span>°
+      <label>Hue: <span id="hueLabel"></span>°
         <input id="hueRange" type="range" min="-180" max="180" step="5">
       </label>
-      <label>גאמה: <span id="gammaLabel"></span>
+      <label>Gamma: <span id="gammaLabel"></span>
         <input id="gammaRange" type="range" min="0.4" max="2.2" step="0.1">
       </label>
-      <label>שוליים מהקצה: <span id="marginLabel"></span> מ"מ
+      <label>Margin from edge: <span id="marginLabel"></span> mm
         <input id="marginRange" type="range" min="0" max="6" step="0.5">
       </label>
       <div class="row">
-        <button id="smoothToggle">ניקוי כתמים</button>
-        <button id="lockToggle">נעל לצבעי פילמנט</button>
-        <button id="holesToggle">מלא חורים</button>
-        <button id="bridgeToggle">תקן גשרים</button>
-        <button id="cutArtToggle">חתוך לפי צורת הגוף</button>
+        <button id="smoothToggle">Clean spots</button>
+        <button id="lockToggle">Lock to filament colors</button>
+        <button id="holesToggle">Fill holes</button>
+        <button id="bridgeToggle">Fix bridges</button>
+        <button id="cutArtToggle">Cut to body shape</button>
       </div>
-      <div id="palette" class="palette" aria-label="צבעי הציור"></div>
-      <p class="note">לחצו על צבע כדי להחליף אותו בצבע פילמנט שיש לכם.</p>
+      <div id="palette" class="palette" aria-label="Artwork colors"></div>
+      <p class="note">Click a color to replace it with a filament color you have.</p>
     </section>
 
     <section class="card desktop-only" data-section="relief">
-      <h2>תבליט</h2>
+      <h2>Relief</h2>
       <div class="row" id="reliefRow">
-        <button data-relief="raised">בולט</button>
-        <button data-relief="engraved">חרוט</button>
-        <button data-relief="stepped">מדורג</button>
+        <button data-relief="raised">Raised</button>
+        <button data-relief="engraved">Engraved</button>
+        <button data-relief="stepped">Stepped</button>
       </div>
-      <label>גובה הציור: <span id="pixelHeightLabel"></span> מ"מ
+      <label>Artwork height: <span id="pixelHeightLabel"></span> mm
         <input id="pixelHeightRange" type="range" min="0.8" max="4" step="0.2">
       </label>
-      <p class="note">מדורג: כל צבע בגובה אחר, כמו מדרגות.</p>
+      <p class="note">Stepped: each color at a different height, like stairs.</p>
     </section>
 
     <section class="card desktop-only" data-section="clicker">
-      <h2>קליקר ומתג</h2>
+      <h2>Clicker & switch</h2>
       <div class="row">
-        <button id="mxToggle">חור למתג Cherry MX</button>
-        <button id="capToggle">מכסה + גזע Cherry MX</button>
+        <button id="mxToggle">Cherry MX switch hole</button>
+        <button id="capToggle">Cap + Cherry MX stem</button>
       </div>
-      <label>צבע מכסה <input id="capColor" type="color" value="#ffb020"></label>
-      <label>סוג מתג
+      <label>Cap color <input id="capColor" type="color" value="#ffb020"></label>
+      <label>Switch type
         <select id="switchType">
           <option value="mx">Cherry MX</option>
-          <option value="mxplus">MX+ (חור גדול יותר)</option>
-          <option value="low">פרופיל נמוך</option>
+          <option value="mxplus">MX+ (larger hole)</option>
+          <option value="low">Low profile</option>
         </select>
       </label>
-      <label>סיבוב חור המתג: <span id="socketRotLabel"></span>°
+      <label>Switch hole rotation: <span id="socketRotLabel"></span>°
         <input id="socketRotRange" type="range" min="0" max="90" step="15">
       </label>
-      <p class="note">המכסה מודפס ליד הגוף, עם גזע צלב שמתחבר למתג ה־MX. בתצוגה המפורקת רואים את המתג באמצע.</p>
+      <p class="note">The cap prints beside the body, with a cross stem that fits the MX switch. The exploded view shows the switch in the middle.</p>
     </section>
 
     <section class="card desktop-only" data-section="keychain">
-      <h2>מחזיק מפתחות</h2>
+      <h2>Keychain</h2>
       <div class="row">
-        <button id="holeToggle">חור למחזיק מפתחות</button>
+        <button id="holeToggle">Keychain hole</button>
       </div>
-      <label id="holePosWrap">מיקום החור
+      <label id="holePosWrap">Hole position
         <select id="holePos">
-          <option value="top">למעלה</option>
-          <option value="bottom">למטה</option>
-          <option value="right">מימין</option>
-          <option value="left">משמאל</option>
+          <option value="top">Top</option>
+          <option value="bottom">Bottom</option>
+          <option value="right">Right</option>
+          <option value="left">Left</option>
         </select>
       </label>
-      <label>סגנון
+      <label>Style
         <select id="keychainStyle">
-          <option value="hole">חור עם לשונית</option>
-          <option value="ring">טבעת</option>
+          <option value="hole">Hole with tab</option>
+          <option value="ring">Ring</option>
         </select>
       </label>
-      <label>גודל טבעת: <span id="keychainSizeLabel"></span> מ"מ
+      <label>Ring size: <span id="keychainSizeLabel"></span> mm
         <input id="keychainSize" type="range" min="5" max="10" step="0.5">
       </label>
     </section>
 
     <section class="card desktop-only" data-section="bottom">
-      <h2>תחתית</h2>
-      <label>טקסט בתחתית
-        <input id="bottomText" type="text" maxlength="20" placeholder="למשל השם שלך">
+      <h2>Bottom</h2>
+      <label>Bottom text
+        <input id="bottomText" type="text" maxlength="20" placeholder="e.g. your name">
       </label>
-      <label>צבע טקסט תחתית <input id="bottomColor" type="color" value="#2563eb"></label>
-      <label class="upload">לוגו בתחתית
+      <label>Bottom text color <input id="bottomColor" type="color" value="#2563eb"></label>
+      <label class="upload">Bottom logo
         <input id="bottomLogoInput" type="file" accept="image/*" hidden>
       </label>
-      <p class="note">הטקסט או הלוגו מודפסים מתחת לגוף, הפוכים כמראה כדי שייקראו נכון מלמטה.</p>
+      <p class="note">The text or logo is printed under the body, mirrored so it reads correctly from below.</p>
     </section>
 
     <section class="card desktop-only" data-section="fit">
-      <h2>התאמה</h2>
-      <label>גודל חור מתג: <span id="socketLabel"></span> מ"מ
+      <h2>Fit</h2>
+      <label>Switch hole size: <span id="socketLabel"></span> mm
         <input id="socketRange" type="range" min="13.6" max="14.6" step="0.1">
       </label>
-      <label>עובי גזע מכסה: <span id="stemLabel"></span>%
+      <label>Cap stem thickness: <span id="stemLabel"></span>%
         <input id="stemRange" type="range" min="85" max="110" step="1">
       </label>
-      <p class="note">אם המתג נכנס קשה מדי, הגדילו את החור. אם הגזע רופף, הגדילו את עובי הגזע.</p>
+      <p class="note">If the switch is too tight, enlarge the hole. If the stem is loose, increase the stem thickness.</p>
     </section>
 
     <section class="card desktop-only" data-section="export" id="exportCard">
-      <h2>הורדה להדפסה</h2>
-      <button id="mfBtn" class="primary big">הורד 3MF צבעוני ל־Bambu Studio</button>
-      <button id="scadBtn" class="secondary big">הורד OpenSCAD צבעוני (.scad)</button>
-      <button id="stlBtn" class="secondary big">הורד STL (צבע אחד)</button>
-      <button id="copyBtn" class="secondary big">העתק הגדרות</button>
-      <p class="note">ה־3MF כולל אובייקט נפרד לכל צבע, למכסה ולתחתית, עם שיוך אקסטרודר ל־AMS. מומלץ להדפיס ניסיון קטן ולבדוק התאמת מתג וגזע.</p>
+      <h2>Download for printing</h2>
+      <button id="mfBtn" class="primary big">Download color 3MF for Bambu Studio</button>
+      <button id="scadBtn" class="secondary big">Download color OpenSCAD (.scad)</button>
+      <button id="stlBtn" class="secondary big">Download STL (one color)</button>
+      <button id="copyBtn" class="secondary big">Copy settings</button>
+      <p class="note">The 3MF has a separate object for each color, the cap and the bottom, with AMS extruder assignments. Print a small test first and check the switch and stem fit.</p>
     </section>
 
     <section class="card phone-only">
-      <button id="sharePhoneBtn" class="primary big">העתק קישור לעיצוב</button>
-      <p class="note">פתחו את הקישור במחשב כדי לערוך הכול ולהוריד להדפסה ב־Bambu Studio.</p>
+      <button id="sharePhoneBtn" class="primary big">Copy design link</button>
+      <p class="note">Open the link on a computer to edit everything and download for printing in Bambu Studio.</p>
     </section>
     <p id="status" class="status" aria-live="polite"></p>
   </aside>
 
   <!-- preview -->
-  <section class="preview-wrap" aria-label="תצוגה מקדימה">
+  <section class="preview-wrap" aria-label="Preview">
     <div class="preview-toolbar">
       <div class="row">
-        <button id="view2dBtn" class="active">עריכה 2D</button>
-        <button id="view3dBtn">תלת־ממד 3D</button>
-        <button id="resetViewBtn">אפס מבט</button>
+        <button id="view2dBtn" class="active">2D edit</button>
+        <button id="view3dBtn">3D view</button>
+        <button id="resetViewBtn">Reset view</button>
       </div>
       <div class="row desktop-only">
-        <label class="plate-label">לוח הדפסה
+        <label class="plate-label">Build plate
           <select id="plateSelect">
             <option value="256">A1 · 256</option>
             <option value="256">P1 / X1 · 256</option>
@@ -368,145 +362,145 @@ window.versionDecision = function (running, remote, alreadyTried) {
             <option value="220">220</option>
           </select>
         </label>
-        <button id="assembledBtn" class="active">מורכב</button>
-        <button id="explodedBtn">מפורק</button>
-        <button id="switchToggle">הצג מתג MX</button>
-        <button id="cutToggle">חתוך פתוח</button>
+        <button id="assembledBtn" class="active">Assembled</button>
+        <button id="explodedBtn">Exploded</button>
+        <button id="switchToggle">Show MX switch</button>
+        <button id="cutToggle">Cut open</button>
       </div>
       <div class="row desktop-only">
-        <button id="gridToggle">רשת</button>
-        <button id="snapToggle">הצמדה</button>
+        <button id="gridToggle">Grid</button>
+        <button id="snapToggle">Snap</button>
         <button id="zoomOutBtn">−</button>
         <span id="zoomLabel">100%</span>
         <button id="zoomInBtn">+</button>
       </div>
     </div>
     <div class="preview-stage" id="stage">
-      <svg id="editorSvg" role="img" aria-label="עורך הקליקר"></svg>
+      <svg id="editorSvg" role="img" aria-label="Clicker editor"></svg>
       <canvas id="preview3d" hidden></canvas>
     </div>
     <div class="preview-foot">
       <span id="sizeLabel" class="size-label"></span>
-      <span class="note desktop-only">גוררים אלמנט כדי להזיז · גלגלת על אלמנט נבחר משנה גודל · חצים מזיזים · Delete מוחק</span>
-      <span class="note phone-only">גוררים את הציור כדי להזיז אותו</span>
+      <span class="note desktop-only">Drag an element to move · wheel on selected element to resize · arrows nudge · Delete removes</span>
+      <span class="note phone-only">Drag the artwork to move it</span>
     </div>
   </section>
 
   <!-- import + layers -->
-  <aside class="panel layers-panel desktop-only" aria-label="ייבוא ושכבות">
+  <aside class="panel layers-panel desktop-only" aria-label="Import & layers">
     <section class="card">
-      <h2>ייבוא</h2>
+      <h2>Import</h2>
       <div class="row import-tabs" id="importTabs">
-        <button data-import="image" class="active">תמונה</button>
+        <button data-import="image" class="active">Image</button>
         <button data-import="svg">SVG</button>
-        <button data-import="icon">אייקון</button>
-        <button data-import="text">טקסט</button>
-        <button data-import="blocks">בלוקים</button>
-        <button data-import="model">מודל 3D</button>
+        <button data-import="icon">Icon</button>
+        <button data-import="text">Text</button>
+        <button data-import="blocks">Blocks</button>
+        <button data-import="model">3D model</button>
       </div>
       <div data-import-panel="image">
-        <label class="upload">העלה תמונה או לוגו
+        <label class="upload">Upload image or logo
           <input id="imageInput" type="file" accept="image/*" hidden>
         </label>
-        <p class="note">או גררו תמונה לתוך התצוגה. רקע בהיר מוסר לפי הרגישות בצבעים.</p>
-        <h3>עיצובים מוכנים</h3>
+        <p class="note">Or drag an image into the view. Light background is removed based on color sensitivity.</p>
+        <h3>Ready-made designs</h3>
         <div class="row" id="categoryRow"></div>
         <div class="preset-grid" id="seasonalGrid"></div>
       </div>
       <div data-import-panel="svg" hidden>
-        <label class="upload">העלה קובץ SVG
+        <label class="upload">Upload SVG file
           <input id="svgInput" type="file" accept=".svg,image/svg+xml" hidden>
         </label>
-        <label>מספר צבעים ל־SVG
+        <label>SVG colors
           <select id="svgColors">
             <option value="2">2</option><option value="3">3</option>
             <option value="4" selected>4</option><option value="6">6</option>
           </select>
         </label>
-        <p class="note">ה־SVG נוסף כשכבת תמונה שאפשר להזיז, להגדיל ולסובב.</p>
+        <p class="note">The SVG is added as an image layer you can move, resize and rotate.</p>
       </div>
       <div data-import-panel="icon" hidden>
-        <label>חיפוש אייקון
-          <input id="iconSearch" type="text" placeholder="למשל: לב, כוכב, heart">
+        <label>Icon search
+          <input id="iconSearch" type="text" placeholder="e.g. heart, star">
         </label>
         <div class="icon-grid" id="iconGrid"></div>
       </div>
       <div data-import-panel="text" hidden>
-        <label>טקסט חדש
-          <input id="importText" type="text" maxlength="24" placeholder="כתבו משהו">
+        <label>New text
+          <input id="importText" type="text" maxlength="24" placeholder="Type something">
         </label>
-        <button id="importTextBtn" class="primary big">הוסף טקסט</button>
+        <button id="importTextBtn" class="primary big">Add text</button>
       </div>
       <div data-import-panel="blocks" hidden>
-        <p class="note">ציירו בבלוקים, או בחרו עיצוב מוכן:</p>
+        <p class="note">Draw with blocks, or pick a ready-made design:</p>
         <canvas id="blocksCanvas" width="264" height="220"></canvas>
         <div class="row" id="blocksTools">
-          <button data-btool="draw" class="active">ציור</button>
-          <button data-btool="erase">מחק</button>
-          <button data-btool="bucket">מילוי</button>
-          <button data-btool="line">קו</button>
-          <button data-btool="rect">מלבן</button>
-          <button data-btool="ellipse">אליפסה</button>
-          <button data-btool="select">בחירה/הזזה</button>
+          <button data-btool="draw" class="active">Draw</button>
+          <button data-btool="erase">Delete</button>
+          <button data-btool="bucket">Fill</button>
+          <button data-btool="line">Line</button>
+          <button data-btool="rect">Rectangle</button>
+          <button data-btool="ellipse">Oval</button>
+          <button data-btool="select">Select/move</button>
         </div>
         <div class="row">
-          <label>צבע <input id="blocksColor" type="color" value="#e63946"></label>
+          <label>Color <input id="blocksColor" type="color" value="#e63946"></label>
           <button id="blocksUndo">↩</button>
           <button id="blocksRedo">↪</button>
-          <button id="blocksClear">נקה</button>
+          <button id="blocksClear">Clear</button>
         </div>
-        <button id="blocksImportBtn" class="secondary big">ייבא את הציור הנוכחי לבלוקים</button>
-        <button id="blocksApplyBtn" class="primary big">הוסף את הבלוקים לקליקר</button>
+        <button id="blocksImportBtn" class="secondary big">Import current artwork as blocks</button>
+        <button id="blocksApplyBtn" class="primary big">Add blocks to clicker</button>
         <div class="preset-grid" id="blocksGrid"></div>
       </div>
       <div data-import-panel="model" hidden>
-        <label class="upload">העלה מודל STL / OBJ / 3MF
+        <label class="upload">Upload STL / OBJ / 3MF model
           <input id="modelInput" type="file" accept=".stl,.obj,.3mf" hidden>
         </label>
-        <p class="note" id="modelInfo">המודל מוצג בתצוגת התלת־ממד ליד הקליקר, להשוואת גודל. הוא לא חלק מהקובץ להדפסה.</p>
+        <p class="note" id="modelInfo">The model is shown in the 3D view next to the clicker for size comparison. It is not part of the print file.</p>
         <div class="row">
-          <button data-example-model="cube">קובייה לדוגמה</button>
-          <button data-example-model="heart">לב לדוגמה</button>
-          <button data-example-model="star">כוכב לדוגמה</button>
+          <button data-example-model="cube">Sample cube</button>
+          <button data-example-model="heart">Sample heart</button>
+          <button data-example-model="star">Sample star</button>
         </div>
-        <h3>מודל: גודל ומיקום</h3>
-        <label>קנה מידה: <span id="modelScaleLabel"></span>%
+        <h3>Model: size & position</h3>
+        <label>Scale: <span id="modelScaleLabel"></span>%
           <input id="modelScale" type="range" min="30" max="250" step="5" value="100">
         </label>
-        <label>סיבוב: <span id="modelRotLabel"></span>°
+        <label>Rotation: <span id="modelRotLabel"></span>°
           <input id="modelRot" type="range" min="-180" max="180" step="5" value="0">
         </label>
         <div class="grid2">
-          <label>מיקום X <input id="modelX" type="number" step="2" value="56"></label>
-          <label>מיקום Y <input id="modelY" type="number" step="2" value="0"></label>
+          <label>Position X <input id="modelX" type="number" step="2" value="56"></label>
+          <label>Position Y <input id="modelY" type="number" step="2" value="0"></label>
         </div>
-        <h3>חיתוך מודל</h3>
-        <label>גובה חיתוך: <span id="modelCutLabel"></span>%
+        <h3>Model cut</h3>
+        <label>Cut height: <span id="modelCutLabel"></span>%
           <input id="modelCut" type="range" min="10" max="100" step="5" value="100">
         </label>
-        <div class="row"><button id="modelHollowToggle">חלול / מלא</button></div>
+        <div class="row"><button id="modelHollowToggle">Hollow / solid</button></div>
       </div>
     </section>
     <section class="card">
-      <h2>שכבות</h2>
+      <h2>Layers</h2>
       <div id="layersList" class="layers"></div>
-      <p class="note">השכבה העליונה ברשימה מצוירת אחרונה, מעל האחרות.</p>
+      <p class="note">The top layer in the list is drawn last, above the others.</p>
     </section>
     <section class="card">
-      <h2>טיפים</h2>
+      <h2>Tips</h2>
       <ul class="tips">
-        <li>לוגו עם רקע שקוף (PNG) עובד הכי טוב.</li>
-        <li>אפשר לשלב תמונה, טקסט וצורות באותו קליקר.</li>
-        <li>צורת גוף "מתאר" עוקבת אחרי צללית הציור.</li>
-        <li>העיצוב נשמר אוטומטית בדפדפן.</li>
+        <li>A logo with a transparent background (PNG) works best.</li>
+        <li>You can combine an image, text and shapes on the same clicker.</li>
+        <li>The "Outline" body follows the silhouette of the artwork.</li>
+        <li>The design is saved automatically in the browser.</li>
       </ul>
     </section>
   </aside>
 </main>
 
 <dialog id="settingsDialog">
-  <h2>הגדרות</h2>
-  <label>לוח הדפסה
+  <h2>Settings</h2>
+  <label>Build plate
     <select id="settingsPlate">
       <option value="256">A1 · 256</option>
       <option value="256">P1 / X1 · 256</option>
@@ -515,30 +509,30 @@ window.versionDecision = function (running, remote, alreadyTried) {
     </select>
   </label>
   <div class="row">
-    <button id="settingsThemeBtn">החלף מצב כהה/בהיר</button>
-    <button id="resetDesignBtn" class="danger">אפס עיצוב</button>
+    <button id="settingsThemeBtn">Toggle dark/light mode</button>
+    <button id="resetDesignBtn" class="danger">Reset design</button>
   </div>
-  <p class="note">העיצוב נשמר אוטומטית בדפדפן. איפוס מוחק את העיצוב הנוכחי.</p>
-  <button id="settingsClose" class="primary big">סגור</button>
+  <p class="note">The design is saved automatically in the browser. Reset deletes the current design.</p>
+  <button id="settingsClose" class="primary big">Close</button>
 </dialog>
 <dialog id="helpDialog">
-  <h2>עזרה וטיפים</h2>
+  <h2>Help & tips</h2>
   <ul class="tips">
-    <li>גוררים אלמנט בתצוגה כדי להזיז אותו; הידית הכתומה משנה גודל והכחולה מסובבת.</li>
-    <li>במחשב יש עורך מלא: שכבות, מרקם, תבליט, תחתית והתאמה. בטלפון גרסה מקוצרת.</li>
-    <li>לוגו PNG עם רקע שקוף עובד הכי טוב. רקע בהיר אפשר להסיר בצבעים.</li>
-    <li>צורת גוף "מתאר" עוקבת אחרי צללית הציור.</li>
-    <li>בתצוגה המפורקת רואים מכסה, צבעים, מתג MX וגוף בנפרד.</li>
-    <li>הורידו 3MF ופתחו ב־Bambu Studio; שייכו פילמנט לכל אובייקט ב־AMS.</li>
-    <li>אם המתג קשה, הגדילו חור בהתאמה. אם הגזע רופף, הגדילו עובי גזע.</li>
+    <li>Drag an element in the view to move it; the corner handle resizes and the top handle rotates.</li>
+    <li>The computer has the full editor: layers, texture, relief, bottom and fit. The phone has a shorter version.</li>
+    <li>A PNG logo with a transparent background works best. Light backgrounds can be removed in Colors.</li>
+    <li>The "Outline" body follows the silhouette of the artwork.</li>
+    <li>The exploded view shows the cap, colors, MX switch and body separately.</li>
+    <li>Download the 3MF and open it in Bambu Studio; assign a filament to each object in the AMS.</li>
+    <li>If the switch is tight, enlarge the hole in Fit. If the stem is loose, increase the stem thickness.</li>
   </ul>
-  <button id="helpClose" class="primary big">הבנתי</button>
+  <button id="helpClose" class="primary big">Got it</button>
 </dialog>
-<footer>נבנה על ידי ינאי · גרסה 13</footer>
+<footer>Built by Yanai · version 14</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=13"></script>
-<script src="preview3d.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="mesh.js?v=14"></script>
+<script src="preview3d.js?v=14"></script>
+<script src="app.js?v=14"></script>
 <script>
 "use strict";
 // PWA: register service worker + install prompt.
