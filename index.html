@@ -4,27 +4,65 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל קליקרים</title>
-<meta name="description" content="מעצבים קליקר עם שם וצבעים ומורידים קובץ OpenSCAD מוכן להדפסה">
+<meta name="description" content="הופכים תמונה או שם לקליקר צבעוני להדפסה בתלת־ממד">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>🎛️ מחולל קליקרים</h1>
-  <p>מעצבים קליקר, רואים תצוגה חיה, ומורידים קובץ OpenSCAD להדפסה</p>
+  <h1>🖱️ מחולל קליקרים</h1>
+  <p>מעלים תמונה או כותבים שם, בוחרים צבעים וגודל, ומורידים קובץ להדפסה</p>
 </header>
+
+<nav class="tabs" aria-label="מצב עיצוב">
+  <button id="tabImage" class="tab active">🖼️ מתמונה</button>
+  <button id="tabShape" class="tab">✏️ מצורה וטקסט</button>
+</nav>
 
 <main>
   <section class="preview" aria-label="תצוגה מקדימה">
-    <svg viewBox="-160 -160 320 320" role="img" aria-label="תצוגת הקליקר">
+    <canvas id="previewCanvas" width="640" height="520"></canvas>
+    <svg id="shapeSvg" viewBox="-160 -160 320 320" role="img" aria-label="תצוגת הקליקר" hidden>
       <path id="shapePath" stroke="rgba(0,0,0,.25)" stroke-width="2"></path>
-      <circle id="holeCircle" cx="0" cy="-60" r="9" fill="#f4f6fb" stroke="rgba(0,0,0,.3)" stroke-width="2"></circle>
-      <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,.14)"></circle>
+      <circle id="holeCircle" cx="0" cy="-60" r="9" fill="#141824" stroke="rgba(255,255,255,.4)" stroke-width="2"></circle>
+      <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,.18)"></circle>
       <text id="previewText" x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-weight="bold"></text>
     </svg>
-    <div id="sizeLabel" class="size-label">40 מ"מ</div>
+    <div class="row center">
+      <label class="mini">סיבוב תצוגה
+        <input id="rotateRange" type="range" min="-60" max="60" value="0" step="1">
+      </label>
+    </div>
+    <div id="sizeLabel" class="size-label">48 מ"מ</div>
   </section>
 
-  <section class="controls">
+  <section class="controls" id="imageControls">
+    <h2>1. תמונה</h2>
+    <label class="upload">📷 העלה תמונה
+      <input id="imageInput" type="file" accept="image/*" hidden>
+    </label>
+    <div class="row">
+      <button data-preset="heart">❤️ לב</button>
+      <button data-preset="smiley">😀 סמיילי</button>
+      <button data-preset="star">⭐ כוכב</button>
+      <button data-preset="bolt">⚡ ברק</button>
+    </div>
+
+    <h2>2. פיקסלים וצבעים</h2>
+    <label>רזולוציה: <span id="gridLabel">24</span> פיקסלים לרוחב
+      <input id="gridRange" type="range" min="12" max="40" value="24" step="2">
+    </label>
+    <label>מספר צבעים: <span id="colorCountLabel">4</span>
+      <input id="colorCountRange" type="range" min="2" max="8" value="4" step="1">
+    </label>
+    <div class="row">
+      <button id="bgToggle" class="active">הסר רקע בהיר ✓</button>
+      <button id="smoothToggle">החלק פיקסלים בודדים</button>
+    </div>
+    <div id="palette" class="palette" aria-label="צבעי התמונה"></div>
+    <p class="note">אפשר ללחוץ על צבע בפלטה ולהחליף אותו בצבע פילמנט שיש לך.</p>
+  </section>
+
+  <section class="controls" id="shapeControls" hidden>
     <h2>צורה</h2>
     <div class="row">
       <button data-shape="circle">⭕ עיגול</button>
@@ -33,33 +71,46 @@
       <button data-shape="heart">❤️ לב</button>
       <button data-shape="star">⭐ כוכב</button>
     </div>
-
     <h2>טקסט על הקליקר</h2>
     <input id="textInput" type="text" value="ינאי" maxlength="20" placeholder="השם שלך">
-
-    <h2>גודל</h2>
-    <input id="sizeRange" type="range" min="20" max="80" value="40" step="1">
-
     <h2>צבעים</h2>
     <div class="row colors">
       <label>בסיס <input id="baseColor" type="color" value="#2563eb"></label>
       <label>טקסט <input id="textColor" type="color" value="#ffffff"></label>
     </div>
-
-    <h2>אפשרויות</h2>
     <div class="row">
-      <button id="holeToggle">חור למחזיק: כן ✓</button>
       <button data-raised="1">טקסט בולט</button>
       <button data-raised="0">טקסט חרוט</button>
     </div>
+  </section>
 
-    <button id="downloadBtn" class="primary">⬇️ הורד קובץ OpenSCAD (.scad)</button>
+  <section class="controls">
+    <h2>גוף הקליקר</h2>
+    <label>רוחב: <span id="widthLabel">48</span> מ"מ
+      <input id="sizeRange" type="range" min="28" max="90" value="48" step="1">
+    </label>
+    <label>עובי גוף: <span id="thickLabel">5</span> מ"מ
+      <input id="thickRange" type="range" min="3" max="9" value="5" step="0.5">
+    </label>
+    <label>גובה הציור: <span id="pixelHeightLabel">2</span> מ"מ
+      <input id="pixelHeightRange" type="range" min="0.8" max="4" value="2" step="0.2">
+    </label>
+    <div class="row">
+      <button id="mxToggle" class="active">חור למתג Cherry MX ✓</button>
+      <button id="holeToggle">חור למחזיק מפתחות</button>
+    </div>
+    <label>צבע גוף <input id="bodyColor" type="color" value="#1f2937"></label>
+
+    <h2>הורדה להדפסה</h2>
+    <button id="scadBtn" class="primary">⬇️ הורד OpenSCAD צבעוני (.scad)</button>
+    <button id="stlBtn" class="secondary">⬇️ הורד STL (צבע אחד)</button>
     <button id="copyBtn" class="secondary">📋 העתק הגדרות</button>
     <p id="status" class="status" aria-live="polite"></p>
-    <p class="note">הקובץ שיורד הוא OpenSCAD. פתח אותו ב־OpenSCAD, ייצא STL, והדפס ב־Bambu. הצבעים שתבחר כאן הם לתצוגה ולבחירת פילמנט ב־AMS.</p>
+    <p class="note">ה־OpenSCAD כולל מודול נפרד לכל צבע, כדי לשייך פילמנטים ב־AMS. ה־STL הוא אותו מודל בצבע אחד. החור המרכזי הוא 14×14 מ"מ, המידה המקובלת למתג MX בפלטה. מומלץ להדפיס ניסיון קטן ולבדוק שהמתג נכנס בלחץ קל לפני הדפסה סופית.</p>
   </section>
 </main>
 
+<footer>נבנה על ידי ינאי · גרסה 2</footer>
 <script src="app.js"></script>
 </body>
 </html>
