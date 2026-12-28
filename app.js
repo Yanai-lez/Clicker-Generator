@@ -176,70 +176,70 @@ function fixBridges(cells, w, h) {
 
 // ---------- built-in pixel presets (original patterns) ----------
 const PRESETS = {
-  heart: { label: "❤️ לב", palette: ["#e63946"], rows: [
+  heart: { label: "לב", palette: ["#e63946"], rows: [
     ".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX",
     ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."] },
-  smiley: { label: "😀 סמיילי", palette: ["#ffd23f", "#222222"], rows: [
+  smiley: { label: "סמיילי", palette: ["#ffd23f", "#222222"], rows: [
     "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
     "XoXXXXXoX", "XXoooooXX", ".XXXXXXX.", "..XXXXX.."] },
-  star: { label: "⭐ כוכב", palette: ["#ffb020"], rows: [
+  star: { label: "כוכב", palette: ["#ffb020"], rows: [
     "....X....", "....X....", "...XXX...", "XXXXXXXXX",
     ".XXXXXXX.", "..XXXXX..", ".XX...XX.", "XX.....XX"] },
-  bolt: { label: "⚡ ברק", palette: ["#ffe600", "#2563eb"], rows: [
+  bolt: { label: "ברק", palette: ["#ffe600", "#2563eb"], rows: [
     "....XXXX.", "...XXXX..", "..XXXX...", ".XXXXXX..",
     "....XXX..", "...XXX...", "..XX.....", ".XX......"] },
-  crown: { label: "👑 כתר", palette: ["#ffb020", "#e63946"], rows: [
+  crown: { label: "כתר", palette: ["#ffb020", "#e63946"], rows: [
     "X...X...X", "XX..X..XX", "XXX.X.XXX", "XXXXXXXXX",
     "XoXXoXXoX", "XXXXXXXXX", ".XXXXXXX.", "........."] },
-  mushroom: { label: "🍄 פטרייה", palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
+  mushroom: { label: "פטרייה", palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
     "..XXXXX..", ".XoXXXoX.", "XXoXXXoXX", "XXXXXXXXX",
     "...bbb...", "...bbb...", "..bbbbb..", "........."] },
-  rocket: { label: "🚀 רקטה", palette: ["#cbd5e1", "#e63946", "#2563eb"], rows: [
+  rocket: { label: "רקטה", palette: ["#cbd5e1", "#e63946", "#2563eb"], rows: [
     "....X....", "...XXX...", "...XoX...", "...XXX...",
     "..XXXXX..", ".ooXXXoo.", "oo.XXX.oo", "....b...."] },
-  cat: { label: "🐱 חתול", palette: ["#f59e0b", "#222222"], rows: [
+  cat: { label: "חתול", palette: ["#f59e0b", "#222222"], rows: [
     "XX.....XX", "XXX...XXX", "XXXXXXXXX", "XoXXXXXoX",
     "XXXXXXXXX", "XXXoooXXX", ".XXXXXXX.", "..X...X.."] },
-  flower: { label: "🌸 פרח", palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
+  flower: { label: "פרח", palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
     "..XX.XX..", ".XXXXXXX.", "XX.ooo.XX", "XX.ooo.XX",
     ".XXXXXXX.", "..XX.XX..", "....b....", "...bbb..."] },
-  ghost: { label: "👻 רוח", palette: ["#e2e8f0", "#222222"], rows: [
+  ghost: { label: "רוח", palette: ["#e2e8f0", "#222222"], rows: [
     "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
     "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "X.XX.XX.X"] },
-  dice: { label: "🎲 קובייה", palette: ["#f1f5f9", "#e63946"], rows: [
+  dice: { label: "קובייה", palette: ["#f1f5f9", "#e63946"], rows: [
     "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "XXXXoXXXX",
     "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "........."] },
-  note: { label: "🎵 תו", palette: ["#8b5cf6"], rows: [
+  note: { label: "תו", palette: ["#8b5cf6"], rows: [
     ".....XXXX", ".....X..X", ".....X...", ".....X...",
     ".....X...", "..XXXX...", ".XXXXXX..", "..XXXX..."] },
-  snowflake: { label: "❄️ פתית שלג", palette: ["#38bdf8"], rows: [
+  snowflake: { label: "פתית שלג", palette: ["#38bdf8"], rows: [
     "X...X...X", ".X..X..X.", "..X.X.X..", "...XXX...",
     "XXXXXXXXX", "...XXX...", "..X.X.X..", ".X..X..X."] },
-  pumpkin: { label: "🎃 דלעת", palette: ["#f97316", "#222222", "#22c55e"], rows: [
+  pumpkin: { label: "דלעת", palette: ["#f97316", "#222222", "#22c55e"], rows: [
     "....b....", "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX",
     "XXXXXXXXX", "XooXXXooX", ".XoooooX.", "..XXXXX.."] },
-  tree: { label: "🎄 עץ", palette: ["#16a34a", "#f59e0b", "#8d6e63"], rows: [
+  tree: { label: "עץ", palette: ["#16a34a", "#f59e0b", "#8d6e63"], rows: [
     "....o....", "...XXX...", "..XXXXX..", ".XXXXXXX.",
     "XXXXXXXXX", "..XXXXX..", "....b....", "...bbb..."] },
-  egg: { label: "🥚 ביצה", palette: ["#ec4899", "#ffd23f", "#38bdf8"], rows: [
+  egg: { label: "ביצה", palette: ["#ec4899", "#ffd23f", "#38bdf8"], rows: [
     "...XXX...", "..XoXoX..", ".XXXXXXX.", "XbXbXbXbX",
     "XXXXXXXXX", ".XoXoXoX.", "..XXXXX..", "...XXX..."] },
-  dreidel: { label: "🕎 סביבון", palette: ["#2563eb", "#ffd23f"], rows: [
+  dreidel: { label: "סביבון", palette: ["#2563eb", "#ffd23f"], rows: [
     "....X....", "...XXX...", ".XXXXXXX.", "XXoXXXoXX",
     "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "....X...."] },
-  soccer: { label: "⚽ כדורגל", palette: ["#f8fafc", "#222222"], rows: [
+  soccer: { label: "כדורגל", palette: ["#f8fafc", "#222222"], rows: [
     "..XXXXX..", ".XXoXoXX.", "XoXXXXXoX", "XXXoooXXX",
     "XoXXXXXoX", ".XXoXoXX.", "..XXXXX..", "........."] },
-  paw: { label: "🐾 כף רגל", palette: ["#8d6e63"], rows: [
+  paw: { label: "כף רגל", palette: ["#8d6e63"], rows: [
     ".XX...XX.", "XXX...XXX", ".XX...XX.", "XX.....XX",
     "XXX...XXX", ".XXXXXXX.", "XXXXXXXXX", ".XXXXXXX."] },
-  butterfly: { label: "🦋 פרפר", palette: ["#8b5cf6", "#ec4899"], rows: [
+  butterfly: { label: "פרפר", palette: ["#8b5cf6", "#ec4899"], rows: [
     "XX..X..XX", "XXX.X.XXX", "XoXXoXXoX", ".XXXXXXX.",
     ".XXXXXXX.", "XoXXoXXoX", "XXX.X.XXX", "XX..X..XX"] },
-  sun: { label: "☀️ שמש", palette: ["#ffd23f", "#f97316"], rows: [
+  sun: { label: "שמש", palette: ["#ffd23f", "#f97316"], rows: [
     "X...X...X", ".X.XXX.X.", "..XoXoX..", "XXoooooXX",
     "XXoooooXX", "..XoXoX..", ".X.XXX.X.", "X...X...X"] },
-  moon: { label: "🌙 ירח", palette: ["#ffd23f"], rows: [
+  moon: { label: "ירח", palette: ["#ffd23f"], rows: [
     "...XXXX..", "..XX.....", ".XX......", ".XX......",
     ".XX......", "..XX.....", "...XXXX..", "........."] },
 };
