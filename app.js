@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v7 — original code and design.
+// Clicker Generator v8 — original code and design.
 // Layered element editor (image/logo, presets, text, shapes, icons)
 // rasterized to a small color palette, then exported as multicolor
 // 3MF / STL / OpenSCAD using mesh.js. All geometry in millimeters.
@@ -312,10 +312,13 @@ function shapePoints(shape, size, sizeY, opts) {
   const rx = size / 2, ry = sy / 2;
   const scaleY = (pts) => pts.map(([x, y]) => [x, y * sy / size]);
   if (shape === "circle" || shape === "oval") {
+    // a circle is a true circle: equal axes, diameter = smaller body side
+    const cr = shape === "circle" ? Math.min(rx, ry) : rx;
     const pts = [];
-    for (let i = 0; i < 64; i++) {
-      const a = i / 64 * Math.PI * 2;
-      pts.push([rx * Math.cos(a), ry * (shape === "oval" ? 0.78 : 1) * Math.sin(a)]);
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * Math.PI * 2;
+      pts.push([cr * Math.cos(a),
+        (shape === "oval" ? ry * 0.78 : cr) * Math.sin(a)]);
     }
     return pts;
   }
@@ -440,10 +443,10 @@ function makeElement(type, props) {
 }
 function defaultState() {
   const heart = makeElement("shape", {
-    name: "לב", shape: "heart", color: "#e63946", size: 27, y: 8,
+    name: "לב", shape: "heart", color: "#e63946", size: 25, y: 7.5,
   });
   const text = makeElement("text", {
-    name: "טקסט", text: "ינאי", color: "#2563eb", size: 11, y: -14,
+    name: "טקסט", text: "ינאי", color: "#1d4ed8", size: 10.5, y: -13.5,
   });
   return {
     version: 5, customized: false,
@@ -464,7 +467,7 @@ function defaultState() {
       fillHoles: false, bridge: false, cutToShape: true,
     },
     elements: [heart, text],
-    selectedId: heart.id,
+    selectedId: null,
   };
 }
 function elementHeight(el) {
@@ -497,9 +500,7 @@ function deserializeState(json) {
     elements: s.elements.map((el) => makeElement(el.type || "shape", el)),
     selectedId: s.selectedId || null,
   };
-  if (!out.elements.some((e) => e.id === out.selectedId)) {
-    out.selectedId = out.elements.length ? out.elements[out.elements.length - 1].id : null;
-  }
+  if (!out.elements.some((e) => e.id === out.selectedId)) out.selectedId = null;
   return out;
 }
 function encodeShare(state) {
@@ -711,7 +712,10 @@ if (typeof document !== "undefined") {
       state = decodeShare(location.hash.slice(3));
     } else {
       const saved = localStorage.getItem("clicker-generator-v5");
-      if (saved) state = deserializeState(saved);
+      if (saved) {
+        const loaded = deserializeState(saved);
+        if (loaded.customized) state = loaded;
+      }
     }
   } catch (e) { /* keep default */ }
 
@@ -998,7 +1002,12 @@ if (typeof document !== "undefined") {
     const defs = svgEl("defs");
     defs.innerHTML = `<filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
       <feDropShadow dx="0" dy="1.6" stdDeviation="1.8" flood-color="#1c2333" flood-opacity="0.22"/>
-    </filter>`;
+    </filter>
+    <linearGradient id="bodyShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1c2333" stop-opacity="0.07"/>
+    </linearGradient>`;
     svg.appendChild(defs);
     if (ui.grid) {
       const g = svgEl("g", { stroke: "#d7e0f0", "stroke-width": 0.18 });
@@ -1042,10 +1051,19 @@ if (typeof document !== "undefined") {
       }
       svg.appendChild(gBody);
     } else {
+      const bodyD = shapePath(b.shape === "outline" ? "rounded" : b.shape, b.width, b.depth);
       svg.appendChild(svgEl("path", {
-        d: shapePath(b.shape === "outline" ? "rounded" : b.shape, b.width, b.depth),
-        fill: b.color, stroke: "#c3cfe6", "stroke-width": 0.6,
+        d: bodyD, fill: b.color, stroke: "#c3cfe6", "stroke-width": 0.6,
         filter: "url(#softShadow)",
+      }));
+      svg.appendChild(svgEl("path", {
+        d: bodyD, fill: "url(#bodyShade)", "pointer-events": "none",
+      }));
+      svg.appendChild(svgEl("path", {
+        d: shapePath(b.shape === "outline" ? "rounded" : b.shape,
+          Math.max(8, b.width - 3.2), Math.max(8, b.depth - 3.2)),
+        fill: "none", stroke: "rgba(28,35,51,.10)", "stroke-width": 0.35,
+        "pointer-events": "none",
       }));
     }
     const artGroup = svgEl("g", {
@@ -1121,15 +1139,8 @@ if (typeof document !== "undefined") {
       }
       artGroup.appendChild(g);
     }
-    // MX socket marker
-    if (b.mx) {
-      svg.appendChild(svgEl("rect", {
-        x: -7, y: -7, width: 14, height: 14, rx: 1.5,
-        fill: "rgba(28,35,51,.10)", stroke: "#94a3c0",
-        "stroke-width": 0.45, "stroke-dasharray": "1.6 1.2",
-        "pointer-events": "none",
-      }));
-    }
+    // No MX marker over the artwork in 2D: the socket is part of the
+    // printed body, and the switch reference lives in the 3D view.
     // selection box + handles
     const sel = selected();
     if (sel && sel.visible && !ui.view3d) {
@@ -1140,12 +1151,12 @@ if (typeof document !== "undefined") {
       });
       g.appendChild(svgEl("rect", {
         x: -wMm / 2 - 1.5, y: -hMm / 2 - 1.5, width: wMm + 3, height: hMm + 3,
-        fill: "none", stroke: "#ff8a00", "stroke-width": 0.55,
+        fill: "none", stroke: "#2563eb", "stroke-width": 0.4,
         "stroke-dasharray": "2.2 1.4", rx: 1.5,
       }));
       const scaleH = svgEl("circle", {
         cx: wMm / 2 + 1.5, cy: hMm / 2 + 1.5, r: 2.1,
-        fill: "#fff", stroke: "#ff8a00", "stroke-width": 0.7,
+        fill: "#fff", stroke: "#2563eb", "stroke-width": 0.55,
         "data-handle": "scale", "pointer-events": "all", class: "draggable",
       });
       const rotH = svgEl("circle", {
@@ -1245,11 +1256,11 @@ if (typeof document !== "undefined") {
         btn.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
         row.appendChild(btn);
       };
-      mk(el.visible ? "👁️" : "🚫", "הצג/הסתר", () => { el.visible = !el.visible; commit(); });
-      mk("⬆️", "שכבה למעלה", () => moveLayer(el, 1));
-      mk("⬇️", "שכבה למטה", () => moveLayer(el, -1));
-      mk("📄", "שכפל", () => duplicateElement(el));
-      mk("🗑️", "מחק", () => deleteElement(el));
+      mk(el.visible ? "◉" : "○", "הצג/הסתר", () => { el.visible = !el.visible; commit(); });
+      mk("↑", "שכבה למעלה", () => moveLayer(el, 1));
+      mk("↓", "שכבה למטה", () => moveLayer(el, -1));
+      mk("⧉", "שכפל", () => duplicateElement(el));
+      mk("✕", "מחק", () => deleteElement(el));
       row.addEventListener("click", () => { state.selectedId = el.id; render(); });
       list.appendChild(row);
     });
@@ -1286,6 +1297,35 @@ if (typeof document !== "undefined") {
     state.selectedId = el.id;
     commit();
     return el;
+  }
+
+  // keep text (and other elements) inside the body after shape/size
+  // changes: shrink oversized text, clamp positions, warn once
+  function fitElementsToBody(notify) {
+    const b = state.body;
+    const maxW = Math.max(14, b.width - 5), maxH = Math.max(12, b.depth - 5);
+    let changed = false;
+    for (const el of state.elements) {
+      if (el.type === "text") {
+        let guard = 0;
+        while (elementWidth(el) > maxW && el.size > 6 && guard++ < 40) {
+          el.size = Math.max(6, el.size * 0.94);
+          changed = true;
+        }
+        while (elementHeight(el) > maxH && el.size > 6 && guard++ < 80) {
+          el.size = Math.max(6, el.size * 0.94);
+          changed = true;
+        }
+      }
+      const hw = elementWidth(el) / 2, hh = elementHeight(el) / 2;
+      const nx = clamp(el.x, -Math.max(0, b.width / 2 - Math.min(hw, b.width / 2)),
+        Math.max(0, b.width / 2 - Math.min(hw, b.width / 2)));
+      const ny = clamp(el.y, -Math.max(0, b.depth / 2 - Math.min(hh, b.depth / 2)),
+        Math.max(0, b.depth / 2 - Math.min(hh, b.depth / 2)));
+      if (nx !== el.x || ny !== el.y) { el.x = nx; el.y = ny; changed = true; }
+    }
+    if (changed && notify) status("הטקסט הותאם לגוף כדי שלא יגלוש החוצה.");
+    return changed;
   }
 
   // ----- sync controls -----
@@ -1333,7 +1373,7 @@ if (typeof document !== "undefined") {
     $("sizeLabel").textContent =
       `${b.width}×${b.depth} מ"מ · ${grid.palette.length} צבעים · ${state.elements.filter((e) => e.visible).length} אלמנטים`;
     $("lockSizeToggle").classList.toggle("active", b.lockSize);
-    $("lockSizeToggle").textContent = b.lockSize ? "🔒 יחס גודל נעול ✓" : "🔒 נעל יחס גודל";
+    $("lockSizeToggle").textContent = b.lockSize ? "יחס גודל נעול ✓" : "נעל יחס גודל";
     $("artRotRange").value = state.art.rotation || 0;
     $("artRotLabel").textContent = state.art.rotation || 0;
     $("polygonSidesWrap").hidden = b.shape !== "polygon";
@@ -1355,7 +1395,17 @@ if (typeof document !== "undefined") {
     $("assembledBtn").classList.toggle("active", !ui.exploded);
     $("explodedBtn").classList.toggle("active", ui.exploded);
     $("switchToggle").classList.toggle("active", ui.showSwitch);
+    $("switchToggle").textContent = ui.showSwitch ? "הסתר מתג MX" : "הצג מתג MX";
     $("cutToggle").classList.toggle("active", ui.cut);
+    $("cutToggle").textContent = ui.cut ? "סגור חיתוך" : "חתוך פתוח";
+    for (const id of ["assembledBtn", "explodedBtn", "switchToggle", "cutToggle", "plateSelect"]) {
+      $(id).disabled = !ui.view3d;
+      $(id).title = ui.view3d ? "" : "זמין בתצוגת תלת־ממד";
+    }
+    for (const id of ["gridToggle", "snapToggle", "zoomInBtn", "zoomOutBtn"]) {
+      $(id).disabled = ui.view3d;
+      $(id).title = ui.view3d ? "זמין בעריכת 2D" : "";
+    }
     $("hueRange").value = state.art.hue; $("hueLabel").textContent = state.art.hue;
     $("gammaRange").value = state.art.gamma; $("gammaLabel").textContent = state.art.gamma;
     $("marginRange").value = state.art.margin; $("marginLabel").textContent = state.art.margin;
@@ -1412,10 +1462,12 @@ if (typeof document !== "undefined") {
   function render() {
     grid = rasterize();
     bottomGrid = rasterizeBottom();
+    $("stage").dataset.view = ui.view3d ? "3d" : "2d";
     $("editorSvg").hidden = ui.view3d;
     $("preview3d").hidden = !ui.view3d;
     if (ui.view3d) {
       if (!draw3d()) {
+        $("stage").dataset.view = "2d";
         $("editorSvg").hidden = false;
         $("preview3d").hidden = true;
         renderEditor();
@@ -1439,14 +1491,28 @@ if (typeof document !== "undefined") {
     commit();
     status("העיצוב המוכן נטען ✓ אפשר להזיז אותו ולשנות גודל.");
   }
+  function presetThumb(name) {
+    // clean drawn thumbnail from the preset pattern itself (no emoji)
+    const p = PRESETS[name];
+    const w = p.rows[0].length, h = p.rows.length;
+    let rects = "";
+    p.rows.forEach((row, ry) => {
+      [...row].forEach((ch, rx) => {
+        if (ch === ".") return;
+        const fill = p.palette[Math.min(presetCharIndex(ch), p.palette.length - 1)];
+        rects += `<rect x="${rx}" y="${ry}" width="1.04" height="1.04" rx="0.22" fill="${fill}"/>`;
+      });
+    });
+    return `<svg class="pthumb" viewBox="0 0 ${w} ${h}" aria-hidden="true">${rects}</svg>`;
+  }
   function presetButton(name, gridStyle) {
     const p = PRESETS[name];
     const btn = document.createElement("button");
     btn.dataset.preset = name;
-    if (gridStyle) {
-      const [emoji, ...rest] = p.label.split(" ");
-      btn.innerHTML = `<span class="pemoji">${emoji}</span><span>${rest.join(" ")}</span>`;
-    } else btn.textContent = p.label.replace(/^\S+\s/, "");
+    const label = p.label.replace(/^\S+\s/, "");
+    btn.innerHTML = gridStyle
+      ? `${presetThumb(name)}<span>${label}</span>`
+      : `${presetThumb(name)}<span>${label}</span>`;
     btn.addEventListener("click", () => loadPreset(name));
     return btn;
   }
@@ -1484,8 +1550,8 @@ if (typeof document !== "undefined") {
     ["☯", "יין יאנג yin yang"], ["⚖", "מאזניים scale"], ["♻", "מחזור recycle"],
     ["⚠", "אזהרה warning"], ["✔", "וי check"], ["✖", "איקס x"],
     ["➕", "פלוס plus"], ["➖", "מינוס minus"], ["∞", "אינסוף infinity"],
-    ["♪", "תו music"], ["🎮", "משחק game controller"], ["🚀", "רקטה rocket"],
-    ["🐱", "חתול cat"], ["🐶", "כלב dog"], ["🦋", "פרפר butterfly"],
+    ["♪", "תו music"], ["♟", "שחמט חייל pawn"], ["✦", "ניצוץ sparkle"],
+    ["❀", "פרח flower"], ["☼", "שמש sun"], ["♡", "לב heart"],
   ];
   function renderIcons(filter) {
     const gridEl = $("iconGrid");
@@ -1512,7 +1578,11 @@ if (typeof document !== "undefined") {
     const btn = document.createElement("button");
     btn.textContent = label;
     btn.dataset.bodyShape = shape;
-    btn.addEventListener("click", () => { state.body.shape = shape; commit(); });
+    btn.addEventListener("click", () => {
+      state.body.shape = shape;
+      fitElementsToBody(true);
+      commit(); // render() rebuilds the 3D model live when in 3D
+    });
     bodyShapeRow.appendChild(btn);
   }
   const elShapeSel = $("elShape");
@@ -1929,6 +1999,7 @@ if (typeof document !== "undefined") {
   $("elText").addEventListener("input", selProp((sel, e) => {
     sel.text = e.target.value;
     sel.name = "טקסט: " + (e.target.value || "").slice(0, 12);
+    fitElementsToBody(true);
   }));
   $("elText").addEventListener("change", () => commit());
   $("elFont").addEventListener("change", selProp((sel, e) => { sel.font = e.target.value; }, true));
@@ -1964,8 +2035,9 @@ if (typeof document !== "undefined") {
       state.body.depth = clamp(Math.round(state.body.depth * v / state.body.width), 24, 90);
     }
     state.body.width = v;
+    fitElementsToBody(false);
   });
-  bindRange("depthRange", (v) => { state.body.depth = v; });
+  bindRange("depthRange", (v) => { state.body.depth = v; fitElementsToBody(false); });
   bindRange("thickRange", (v) => { state.body.thickness = v; });
   bindRange("pixelHeightRange", (v) => { state.body.artHeight = v; });
   bindRange("artRotRange", (v) => { state.art.rotation = v; });
@@ -2007,7 +2079,7 @@ if (typeof document !== "undefined") {
   $("capColor").addEventListener("input", (e) => { state.body.capColor = e.target.value; render(); });
   $("capColor").addEventListener("change", () => commit());
 
-  // ----- v7 controls -----
+  // ----- v8 controls -----
   bindRange("hueRange", (v) => { state.art.hue = v; });
   bindRange("gammaRange", (v) => { state.art.gamma = v; });
   bindRange("marginRange", (v) => { state.art.margin = v; });

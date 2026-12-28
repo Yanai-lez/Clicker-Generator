@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v7 — original geometry engine.
+// Clicker Generator v8 — original geometry engine.
 // Builds closed triangle meshes in millimeters: body frame with a real
 // 14x14 Cherry MX socket hole, merged color-region prisms, and a cap
 // with an MX stem cross. Exports multicolor 3MF (stored-zip + XML)
@@ -285,13 +285,25 @@ function addCap(out, cx, cy, plateW, plateD, plateT, zTop, stemScale = 1) {
   addPrism(out, plate, zTop - plateT, zTop);
   addStemCross(out, cx, cy, zTop - plateT - MX.stemLength, MX.stemLength + 0.01, stemScale);
 }
-// simple Cherry MX switch model for preview: housing, top, stem cross, pins
+// recognizable Cherry MX switch for preview, as separate colored
+// objects: dark housing, lighter top shell, colored stem cross, pins.
+function switchObjects(cx, cy, zBase) {
+  const housing = [], top = [], stem = [], pins = [];
+  addBox(housing, cx - 7, cy - 7, zBase, 14, 14, 5);            // lower housing
+  addBox(top, cx - 5.6, cy - 5.6, zBase + 5, 11.2, 11.2, 2.4);  // top shell
+  addBox(top, cx - 4.2, cy - 4.2, zBase + 7.4, 8.4, 8.4, 0.9);  // stem collar
+  addStemCross(stem, cx, cy, zBase + 7.6, MX.stemLength + 0.6);  // stem cross
+  addBox(pins, cx - 4.5, cy - 0.4, zBase - 3, 0.8, 0.8, 3);
+  addBox(pins, cx + 3.7, cy - 0.4, zBase - 3, 0.8, 0.8, 3);
+  return [
+    { name: "mx_housing", color: "#2b2f36", triangles: housing },
+    { name: "mx_top", color: "#4b5563", triangles: top },
+    { name: "mx_stem", color: "#dc2626", triangles: stem },
+    { name: "mx_pins", color: "#c9a227", triangles: pins },
+  ];
+}
 function addSwitch(out, cx, cy, zBase) {
-  addBox(out, cx - 7, cy - 7, zBase, 14, 14, 5);            // housing in socket
-  addBox(out, cx - 5.5, cy - 5.5, zBase + 5, 11, 11, 2.2); // upper housing
-  addStemCross(out, cx, cy, zBase + 7.2, MX.stemLength);    // stem
-  addBox(out, cx - 4.5, cy - 0.4, zBase - 3, 0.8, 0.8, 3);  // pins
-  addBox(out, cx + 3.7, cy - 0.4, zBase - 3, 0.8, 0.8, 3);
+  for (const o of switchObjects(cx, cy, zBase)) out.push(...o.triangles);
 }
 
 // ---------- build the full model ----------
@@ -406,7 +418,7 @@ function buildModel(o) {
       let z0 = thick, height = ph;
       if (o.relief === "engraved") { z0 = thick - ph; }
       if (o.relief === "stepped") height = ph * (0.55 + 0.45 * (ci + 1) / Math.max(1, palette.length));
-      if (exploded) z0 = thick + 9 + ci * 2.2;
+      if (exploded) z0 = thick + 17 + ci * 6.5;
       for (const r of mergeRects(cells, w, h, ci)) {
         addBox(tris,
           -width / 2 + r.x * cell,
@@ -423,7 +435,7 @@ function buildModel(o) {
     const plateT = 3;
     const tris = [];
     if (o.capLayout === "preview" || o.capLayout === "exploded") {
-      const lift = o.capLayout === "exploded" ? 24 : 7;
+      const lift = o.capLayout === "exploded" ? 40 : 9;
       addCap(tris, 0, 0, capW, capD, plateT,
         thick + ph + MX.stemLength + lift, o.stemScale || 1);
     } else {
@@ -437,9 +449,11 @@ function buildModel(o) {
   }
 
   if (o.showSwitch && o.capLayout !== "print") {
-    const tris = [];
-    addSwitch(tris, 0, 0, thick - 5);
-    objects.push({ name: "mx_switch", color: "#334155", triangles: tris });
+    // assembled: switch sits in the socket, stem up between body and
+    // cap. exploded: switch floats clearly above the body, below the
+    // artwork layers and the cap.
+    const zBase = o.capLayout === "exploded" ? thick + 4 : thick - 4.2;
+    objects.push(...switchObjects(0, 0, zBase));
   }
   if (o.bottomGrid && o.bottomGrid.palette && o.bottomGrid.palette.length) {
     const bg = o.bottomGrid;
@@ -646,7 +660,7 @@ color("${o.capColor || "#ffb020"}")
 
 const MeshEngine = {
   MX, addBox, addPrism, addPrismWithRectHole, addCellBody, pointInPolygon,
-  addFrame, addRing, addCap, addSwitch, addPrismRing, mergeRects,
+  addFrame, addRing, addCap, addSwitch, switchObjects, addPrismRing, mergeRects,
   stemCrossPoints, addStemCross, roundedRectPoints, buildModel, validateMesh,
   crc32, zipStored, generate3mf, capScad,
 };

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל קליקרים</title>
 <meta name="description" content="מעצבים קליקר צבעוני מתמונה, לוגו, טקסט וצורות, ומורידים קובץ להדפסה בתלת־ממד">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="topbar">
@@ -25,8 +25,8 @@
     <button id="shareBtn">קישור לעיצוב</button>
     <button id="themeBtn" title="מצב כהה/בהיר">כהה</button>
     <button id="settingsBtn">הגדרות</button>
-    <button id="helpBtn">❓ עזרה</button>
-    <button id="exportTopBtn" class="primary">⬇הורד להדפסה</button>
+    <button id="helpBtn">עזרה</button>
+    <button id="exportTopBtn" class="primary">הורד להדפסה</button>
   </nav>
 </header>
 
@@ -39,7 +39,7 @@
   <!-- controls -->
   <aside class="panel controls-panel" aria-label="הגדרות">
     <section class="card phone-keep" data-section="shape">
-      <h2>⬟ צורה וגודל</h2>
+      <h2>צורה וגודל</h2>
       <label class="upload phone-only">העלה תמונה או לוגו
         <input id="imageInputPhone" type="file" accept="image/*" hidden>
       </label>
@@ -65,7 +65,7 @@
       <h2>טקסט ואלמנט נבחר</h2>
       <div class="row">
         <button id="addTextBtn">הוסף טקסט</button>
-        <button id="addShapeBtn">⭐ הוסף צורה</button>
+        <button id="addShapeBtn">הוסף צורה</button>
         <button id="addIconBtn">הוסף אייקון</button>
       </div>
       <p class="note" id="noSelectionNote">לחצו על אלמנט בתצוגה כדי להזיז, להגדיל ולסובב אותו. אפשר גם לגרור אותו ישירות.</p>
@@ -262,7 +262,7 @@
     </section>
 
     <section class="card desktop-only" data-section="bottom">
-      <h2>⬇תחתית</h2>
+      <h2>תחתית</h2>
       <label>טקסט בתחתית
         <input id="bottomText" type="text" maxlength="20" placeholder="למשל השם שלך">
       </label>
@@ -285,7 +285,7 @@
     </section>
 
     <section class="card desktop-only" data-section="export" id="exportCard">
-      <h2>⬇הורדה להדפסה</h2>
+      <h2>הורדה להדפסה</h2>
       <button id="mfBtn" class="primary big">הורד 3MF צבעוני ל־Bambu Studio</button>
       <button id="scadBtn" class="secondary big">הורד OpenSCAD צבעוני (.scad)</button>
       <button id="stlBtn" class="secondary big">הורד STL (צבע אחד)</button>
@@ -304,7 +304,7 @@
   <section class="preview-wrap" aria-label="תצוגה מקדימה">
     <div class="preview-toolbar">
       <div class="row">
-        <button id="view2dBtn" class="active">✏עריכה 2D</button>
+        <button id="view2dBtn" class="active">עריכה 2D</button>
         <button id="view3dBtn">תלת־ממד 3D</button>
         <button id="resetViewBtn">אפס מבט</button>
       </div>
@@ -323,11 +323,11 @@
         <button id="cutToggle">חתוך פתוח</button>
       </div>
       <div class="row desktop-only">
-        <button id="gridToggle">▦ רשת</button>
+        <button id="gridToggle">רשת</button>
         <button id="snapToggle">הצמדה</button>
-        <button id="zoomOutBtn">➖</button>
+        <button id="zoomOutBtn">−</button>
         <span id="zoomLabel">100%</span>
-        <button id="zoomInBtn">➕</button>
+        <button id="zoomInBtn">+</button>
       </div>
     </div>
     <div class="preview-stage" id="stage">
@@ -390,13 +390,13 @@
         <p class="note">ציירו בבלוקים, או בחרו עיצוב מוכן:</p>
         <canvas id="blocksCanvas" width="264" height="220"></canvas>
         <div class="row" id="blocksTools">
-          <button data-btool="draw" class="active">✏ציור</button>
+          <button data-btool="draw" class="active">ציור</button>
           <button data-btool="erase">מחק</button>
           <button data-btool="bucket">מילוי</button>
           <button data-btool="line">קו</button>
-          <button data-btool="rect">▭ מלבן</button>
-          <button data-btool="ellipse">⬭ אליפסה</button>
-          <button data-btool="select">↖בחירה/הזזה</button>
+          <button data-btool="rect">מלבן</button>
+          <button data-btool="ellipse">אליפסה</button>
+          <button data-btool="select">בחירה/הזזה</button>
         </div>
         <div class="row">
           <label>צבע <input id="blocksColor" type="color" value="#e63946"></label>
@@ -415,8 +415,8 @@
         <p class="note" id="modelInfo">המודל מוצג בתצוגת התלת־ממד ליד הקליקר, להשוואת גודל. הוא לא חלק מהקובץ להדפסה.</p>
         <div class="row">
           <button data-example-model="cube">קובייה לדוגמה</button>
-          <button data-example-model="heart">❤לב לדוגמה</button>
-          <button data-example-model="star">⭐ כוכב לדוגמה</button>
+          <button data-example-model="heart">לב לדוגמה</button>
+          <button data-example-model="star">כוכב לדוגמה</button>
         </div>
         <h3>מודל: גודל ומיקום</h3>
         <label>קנה מידה: <span id="modelScaleLabel"></span>%
@@ -471,7 +471,7 @@
   <button id="settingsClose" class="primary big">סגור</button>
 </dialog>
 <dialog id="helpDialog">
-  <h2>❓ עזרה וטיפים</h2>
+  <h2>עזרה וטיפים</h2>
   <ul class="tips">
     <li>גוררים אלמנט בתצוגה כדי להזיז אותו; הידית הכתומה משנה גודל והכחולה מסובבת.</li>
     <li>במחשב יש עורך מלא: שכבות, מרקם, תבליט, תחתית והתאמה. בטלפון גרסה מקוצרת.</li>
@@ -483,10 +483,10 @@
   </ul>
   <button id="helpClose" class="primary big">הבנתי</button>
 </dialog>
-<footer>נבנה על ידי ינאי · גרסה 7</footer>
+<footer>נבנה על ידי ינאי · גרסה 8</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=7"></script>
-<script src="preview3d.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="mesh.js?v=8"></script>
+<script src="preview3d.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

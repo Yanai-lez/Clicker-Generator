@@ -1,11 +1,11 @@
 "use strict";
-// Clicker Generator v6 — original 3D preview: renders the same mm triangle meshes that get
+// Clicker Generator v8 — original 3D preview: renders the same mm triangle meshes that get
 // exported, using Three.js from CDN. Drag = rotate, wheel/pinch = zoom,
 // two-finger drag / right-drag = pan. Falls back gracefully if the CDN
 // is unreachable (the 2D preview stays available).
 (function () {
   let renderer = null, scene = null, camera = null, group = null;
-  let theta = 0.6, phi = 0.9, dist = 150, fitDist = 150, target = null;
+  let theta = 0.65, phi = 1.08, dist = 150, fitDist = 150, target = null;
   let ready = false, failed = false, lastRadius = 0;
   let plateGroup = null, plateSize = 256, cutOpen = false, extraObjects = [];
 
@@ -93,7 +93,7 @@
     if (!scene) return;
     if (plateGroup) { scene.remove(plateGroup); }
     plateGroup = new THREE.Group();
-    const size = plateSize;
+    const size = Math.min(plateSize, 150);
     const plateMat = new THREE.MeshStandardMaterial({
       color: 0xe8edf6, roughness: 0.9, metalness: 0.02,
     });
@@ -150,10 +150,13 @@
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       target.copy(center);
-      const radius = Math.max(size.x, size.y, size.z) / 2 || (fitMm || 48) / 2;
+      // aim a little below model center so the build plate under the
+      // clicker stays in frame instead of being cut at the bottom
+      target.z = box.min.z + size.z * 0.32;
+      const radius = Math.max(size.x, size.y, size.z * 1.15) / 2 || (fitMm || 48) / 2;
       const vFov = camera.fov * Math.PI / 180;
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect || 1, 0.6));
-      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.35);
+      fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.5);
       if (!lastRadius || Math.abs(radius - lastRadius) / lastRadius > 0.05) dist = fitDist;
       lastRadius = radius;
     } else if (fitMm) { fitDist = clampDist(fitMm * 2.2); dist = fitDist; }
@@ -181,7 +184,7 @@
     renderer.render(scene, camera);
   }
 
-  function resetView() { theta = 0.6; phi = 0.9; dist = fitDist; draw(); }
+  function resetView() { theta = 0.65; phi = 1.08; dist = fitDist; draw(); }
 
   window.Preview3D = { init, setModel, draw, resetView, setPlate, setCut, setExtraObjects, isReady: () => ready, hasFailed: () => failed };
 })();
