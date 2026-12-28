@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל קליקרים</title>
 <meta name="description" content="מעצבים קליקר צבעוני מתמונה, לוגו, טקסט וצורות, ומורידים קובץ להדפסה בתלת־ממד">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <link rel="stylesheet" href="style.css?v=12">
 <script>
 "use strict";
@@ -32,7 +35,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
         keys.forEach(function (k) { caches.delete(k); });
       }).catch(function () {});
     }
-    var check = function () { fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (!data) return;
@@ -44,11 +47,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
         url.searchParams.set("v", String(data.version));
         location.replace(url.toString());
       })
-      .catch(function () {}); };
-    check();
-    // also when coming back to an already open tab
-    window.addEventListener("pageshow", function (e) { if (e.persisted) check(); });
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+      .catch(function () {});
   } catch (e) {}
 })();
 </script>
@@ -56,19 +55,20 @@ window.versionDecision = function (running, remote, alreadyTried) {
 <body>
 <header class="topbar">
   <div class="brand">
-    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="3"/><rect x="6" y="4" width="12" height="7" rx="2"/></svg></span>
+    <span class="brand-mark" aria-hidden="true">C</span>
     <div>
       <h1>מחולל קליקרים</h1>
       <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 12</span></p>
     </div>
   </div>
   <nav class="toolbar desktop-only" aria-label="כלים">
-    <button id="undoBtn" title="בטל (Ctrl+Z)">בטל</button>
-    <button id="redoBtn" title="בצע שוב (Ctrl+Y)">בצע שוב</button>
+    <button id="undoBtn" title="בטל (Ctrl+Z)">↩בטל</button>
+    <button id="redoBtn" title="בצע שוב (Ctrl+Y)">↪שוב</button>
     <button id="saveBtn">שמור פרויקט</button>
     <button id="loadBtn">פתח פרויקט</button>
     <input id="loadInput" type="file" accept=".json,application/json" hidden>
     <button id="shareBtn">קישור לעיצוב</button>
+    <button id="resetDefaultBtn" title="חזרה לעיצוב ברירת המחדל">עיצוב חדש</button>
     <button id="themeBtn" title="מצב כהה/בהיר">כהה</button>
     <button id="settingsBtn">הגדרות</button>
     <button id="helpBtn">עזרה</button>
@@ -179,7 +179,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <label class="desktop-only">עומק: <span id="depthLabel"></span> מ"מ
         <input id="depthRange" type="range" min="24" max="90" step="1">
       </label>
-      <label class="desktop-only">גובה דופן: <span id="thickLabel"></span> מ"מ
+      <label class="desktop-only">עובי גוף: <span id="thickLabel"></span> מ"מ
         <input id="thickRange" type="range" min="3" max="9" step="0.5">
       </label>
       <label>צבע גוף <input id="bodyColor" type="color" value="#ffffff"></label>
@@ -216,7 +216,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <section class="card desktop-only" data-section="colors">
       <h2>צבעים ואיכות ציור</h2>
       <label>חדות: <span id="gridLabel"></span>
-        <input id="gridRange" type="range" min="64" max="240" step="16">
+        <input id="gridRange" type="range" min="24" max="80" step="4">
       </label>
       <label>מספר צבעים מרבי: <span id="colorCountLabel"></span>
         <input id="colorCountRange" type="range" min="2" max="8" step="1">
@@ -267,7 +267,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <h2>קליקר ומתג</h2>
       <div class="row">
         <button id="mxToggle">חור למתג Cherry MX</button>
-        <button id="capToggle">מכסה למתג Cherry MX</button>
+        <button id="capToggle">מכסה + גזע Cherry MX</button>
       </div>
       <label>צבע מכסה <input id="capColor" type="color" value="#ffb020"></label>
       <label>סוג מתג
@@ -280,7 +280,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <label>סיבוב חור המתג: <span id="socketRotLabel"></span>°
         <input id="socketRotRange" type="range" min="0" max="90" step="15">
       </label>
-      <p class="note">המכסה מודפס ליד הבסיס, עם שקע צלב שמתלבש על גזע המתג. מדפיסים בלי תמיכות. בתצוגה המפורקת רואים את המתג באמצע.</p>
+      <p class="note">המכסה מודפס ליד הגוף, עם גזע צלב שמתחבר למתג ה־MX. בתצוגה המפורקת רואים את המתג באמצע.</p>
     </section>
 
     <section class="card desktop-only" data-section="keychain">
@@ -324,10 +324,10 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <label>גודל חור מתג: <span id="socketLabel"></span> מ"מ
         <input id="socketRange" type="range" min="13.6" max="14.6" step="0.1">
       </label>
-      <label>פתח החיבור למתג במכסה: <span id="stemLabel"></span>%
+      <label>עובי גזע מכסה: <span id="stemLabel"></span>%
         <input id="stemRange" type="range" min="85" max="110" step="1">
       </label>
-      <p class="note">אם המתג נכנס קשה מדי, הגדילו את החור. אם המכסה רופף על המתג, הקטינו את פתח החיבור; אם קשה להלביש אותו, הגדילו.</p>
+      <p class="note">אם המתג נכנס קשה מדי, הגדילו את החור. אם הגזע רופף, הגדילו את עובי הגזע.</p>
     </section>
 
     <section class="card desktop-only" data-section="export" id="exportCard">
@@ -519,13 +519,13 @@ window.versionDecision = function (running, remote, alreadyTried) {
 <dialog id="helpDialog">
   <h2>עזרה וטיפים</h2>
   <ul class="tips">
-    <li>גוררים אלמנט בתצוגה כדי להזיז אותו; הידית בפינה משנה גודל והידית העליונה מסובבת.</li>
+    <li>גוררים אלמנט בתצוגה כדי להזיז אותו; הידית הכתומה משנה גודל והכחולה מסובבת.</li>
     <li>במחשב יש עורך מלא: שכבות, מרקם, תבליט, תחתית והתאמה. בטלפון גרסה מקוצרת.</li>
     <li>לוגו PNG עם רקע שקוף עובד הכי טוב. רקע בהיר אפשר להסיר בצבעים.</li>
     <li>צורת גוף "מתאר" עוקבת אחרי צללית הציור.</li>
     <li>בתצוגה המפורקת רואים מכסה, צבעים, מתג MX וגוף בנפרד.</li>
     <li>הורידו 3MF ופתחו ב־Bambu Studio; שייכו פילמנט לכל אובייקט ב־AMS.</li>
-    <li>אם המתג קשה, הגדילו חור בהתאמה. אם המכסה רופף, הקטינו את פתח החיבור.</li>
+    <li>אם המתג קשה, הגדילו חור בהתאמה. אם הגזע רופף, הגדילו עובי גזע.</li>
   </ul>
   <button id="helpClose" class="primary big">הבנתי</button>
 </dialog>
