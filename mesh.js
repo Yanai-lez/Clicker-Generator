@@ -342,10 +342,14 @@ function flipSlivers(pts, trisIn) {
 }
 function addPolySolid(out, outer, holes, z0, z1, tris) {
   const all = outer.concat(...holes);
+  // every triangle is counter-clockwise seen from above, so top faces
+  // point up and bottom faces point down, whatever ear clipping returned
   for (const [a, b, c] of flipSlivers(all, tris)) {
     const p = all[a], q = all[b], r = all[c];
-    tri(out, [p[0], p[1], z1], [q[0], q[1], z1], [r[0], r[1], z1]);
-    tri(out, [p[0], p[1], z0], [r[0], r[1], z0], [q[0], q[1], z0]);
+    const area = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const [x, y, w] = area >= 0 ? [p, q, r] : [p, r, q];
+    tri(out, [x[0], x[1], z1], [y[0], y[1], z1], [w[0], w[1], z1]);
+    tri(out, [x[0], x[1], z0], [w[0], w[1], z0], [y[0], y[1], z0]);
   }
   for (const loop of [outer, ...holes]) {
     for (let i = 0; i < loop.length; i++) {

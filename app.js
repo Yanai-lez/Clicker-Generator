@@ -706,7 +706,7 @@ if (typeof document !== "undefined") {
   const $ = (id) => document.getElementById(id);
   const SVGNS = "http://www.w3.org/2000/svg";
   let state = defaultState();
-  const ui = { view3d: false, zoom: 1, grid: false, snap: true,
+  const ui = { view3d: true, zoom: 1, grid: false, snap: true,
     section: "shape", plate: 256, exploded: false, showSwitch: false,
     cut: false, importedModel: null, category: "All" };
   const imageCache = new Map(); // element id -> HTMLImageElement
@@ -1218,7 +1218,7 @@ if (typeof document !== "undefined") {
     try { ok = !!(window.Preview3D && window.MeshEngine && Preview3D.init(canvas)); }
     catch (e) { ok = false; console.error("3D init failed:", e); }
     if (!ok) {
-      ui.view3d = false;
+      /* 3D only: no 2D fallback */
       status("The 3D view did not load; showing 2D edit.");
       return false;
     }
@@ -1231,7 +1231,7 @@ if (typeof document !== "undefined") {
         state.body.width);
     } catch (e) {
       console.error("3D preview failed:", e);
-      ui.view3d = false;
+      /* 3D only: no 2D fallback */
       status("The 3D view failed (" + (e && e.message ? e.message : e) + "), showing 2D edit.");
       return false;
     }
@@ -1401,11 +1401,7 @@ if (typeof document !== "undefined") {
     $("capColor").value = b.capColor;
     document.querySelectorAll("[data-body-shape]").forEach((btn) =>
       btn.classList.toggle("active", btn.dataset.bodyShape === b.shape));
-    $("view2dBtn").classList.toggle("active", !ui.view3d);
     $("view3dBtn").classList.toggle("active", ui.view3d);
-    $("gridToggle").classList.toggle("active", ui.grid);
-    $("snapToggle").classList.toggle("active", ui.snap);
-    $("zoomLabel").textContent = Math.round(ui.zoom * 100) + "%";
     $("sizeLabel").textContent =
       `${b.width}×${b.depth} mm · ${grid.palette.length} colors · ${state.elements.filter((e) => e.visible).length} elements`;
     $("lockSizeToggle").classList.toggle("active", b.lockSize);
@@ -1437,10 +1433,6 @@ if (typeof document !== "undefined") {
     for (const id of ["assembledBtn", "explodedBtn", "switchToggle", "cutToggle", "plateSelect"]) {
       $(id).disabled = !ui.view3d;
       $(id).title = ui.view3d ? "" : "Available in 3D view";
-    }
-    for (const id of ["gridToggle", "snapToggle", "zoomInBtn", "zoomOutBtn"]) {
-      $(id).disabled = ui.view3d;
-      $(id).title = ui.view3d ? "Available in 2D edit" : "";
     }
     $("hueRange").value = state.art.hue; $("hueLabel").textContent = state.art.hue;
     $("gammaRange").value = state.art.gamma; $("gammaLabel").textContent = state.art.gamma;
@@ -1501,14 +1493,7 @@ if (typeof document !== "undefined") {
     $("stage").dataset.view = ui.view3d ? "3d" : "2d";
     $("editorSvg").hidden = ui.view3d;
     $("preview3d").hidden = !ui.view3d;
-    if (ui.view3d) {
-      if (!draw3d()) {
-        $("stage").dataset.view = "2d";
-        $("editorSvg").hidden = false;
-        $("preview3d").hidden = true;
-        renderEditor();
-      }
-    } else renderEditor();
+    if (ui.view3d) draw3d();
     renderPalette();
     renderLayers();
     syncControls();
@@ -2209,7 +2194,6 @@ if (typeof document !== "undefined") {
   });
 
   // ----- view controls -----
-  $("view2dBtn").addEventListener("click", () => { ui.view3d = false; render(); });
   $("view3dBtn").addEventListener("click", () => { ui.view3d = true; render(); });
   $("resetViewBtn").addEventListener("click", () => {
     ui.zoom = 1;
@@ -2233,10 +2217,6 @@ if (typeof document !== "undefined") {
   $("cutToggle").addEventListener("click", () => {
     ui.cut = !ui.cut; ui.view3d = true; render();
   });
-  $("gridToggle").addEventListener("click", () => { ui.grid = !ui.grid; render(); });
-  $("snapToggle").addEventListener("click", () => { ui.snap = !ui.snap; render(); });
-  $("zoomInBtn").addEventListener("click", () => { ui.zoom = clamp(ui.zoom * 1.25, 0.5, 4); render(); });
-  $("zoomOutBtn").addEventListener("click", () => { ui.zoom = clamp(ui.zoom / 1.25, 0.5, 4); render(); });
 
   // ----- drag elements in the editor -----
   const svg = $("editorSvg");
@@ -2424,12 +2404,7 @@ if (typeof document !== "undefined") {
       : "Color 3MF downloaded ✓ open it in Bambu Studio and assign a filament to each object.");
   }));
   $("scadBtn").addEventListener("click", () => safeDownload("OpenSCAD", () => {
-    let scad = generateScad(state, grid);
-    if (state.body.cap) {
-      scad += MeshEngine.capScad({
-        widthMm: state.body.width, depthMm: state.body.depth, capColor: state.body.capColor,
-      });
-    }
+    const scad = MeshEngine.generateScad(MeshEngine.buildModel(modelOptions("print")));
     download("clicker.scad", new Blob([scad], { type: "text/plain;charset=utf-8" }));
     status("OpenSCAD file downloaded ✓ each color is a separate module for AMS assignment.");
   }));
