@@ -282,3 +282,16 @@ body[data-theme="dark"] #blocksCanvas {
   #editorSvg, #preview3d { height: min(52vh, 440px); }
   button, .upload { min-height: 42px; }
 }
+
+/* v10: professional 3D stage + version badge */
+.version-badge {
+  display: inline-block; padding: 0 7px; border-radius: 999px;
+  background: var(--accent-soft, #e3ecfd); color: var(--accent, #2563eb);
+  font-weight: 700; font-size: 11px; line-height: 18px; vertical-align: 1px;
+}
+.preview-stage[data-view="3d"] {
+  background: linear-gradient(180deg, #f4f6fa 0%, #e7ebf2 58%, #d9dfe9 100%);
+}
+body[data-theme="dark"] .preview-stage[data-view="3d"] {
+  background: linear-gradient(180deg, #232833 0%, #1a1f29 60%, #141922 100%);
+}

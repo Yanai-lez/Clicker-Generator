@@ -5,7 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל קליקרים</title>
 <meta name="description" content="מעצבים קליקר צבעוני מתמונה, לוגו, טקסט וצורות, ומורידים קובץ להדפסה בתלת־ממד">
-<link rel="stylesheet" href="style.css?v=9">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<link rel="stylesheet" href="style.css?v=10">
+<script>
+"use strict";
+// Self-update: if a newer version is deployed, reload once with a
+// cache-busting query so returning visitors never stay on an old build.
+window.APP_VERSION = 10;
+window.versionDecision = function (running, remote, alreadyTried) {
+  remote = Number(remote);
+  if (!isFinite(remote) || remote <= running) return "stay";
+  if (Number(alreadyTried) >= remote) return "stay";
+  return "reload";
+};
+(function () {
+  try {
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        var tried = 0;
+        try { tried = Number(sessionStorage.getItem("cg-update-tried") || 0); } catch (e) {}
+        if (window.versionDecision(window.APP_VERSION, data.version, tried) !== "reload") return;
+        try { sessionStorage.setItem("cg-update-tried", String(data.version)); } catch (e) {}
+        var url = new URL(location.href);
+        url.searchParams.set("v", String(data.version));
+        location.replace(url.toString());
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 <header class="topbar">
@@ -13,7 +45,7 @@
     <span class="brand-mark" aria-hidden="true">C</span>
     <div>
       <h1>מחולל קליקרים</h1>
-      <p>מעצבים, מזיזים, מדפיסים</p>
+      <p>מעצבים, מזיזים, מדפיסים · <span class="version-badge">גרסה 10</span></p>
     </div>
   </div>
   <nav class="toolbar desktop-only" aria-label="כלים">
@@ -483,10 +515,10 @@
   </ul>
   <button id="helpClose" class="primary big">הבנתי</button>
 </dialog>
-<footer>נבנה על ידי ינאי · גרסה 9</footer>
+<footer>נבנה על ידי ינאי · גרסה 10</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=9"></script>
-<script src="preview3d.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="mesh.js?v=10"></script>
+<script src="preview3d.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
