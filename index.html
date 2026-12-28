@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מחולל קליקרים</title>
+<meta name="description" content="מעצבים קליקר עם שם וצבעים ומורידים קובץ OpenSCAD מוכן להדפסה">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🎛️ מחולל קליקרים</h1>
+  <p>מעצבים קליקר, רואים תצוגה חיה, ומורידים קובץ OpenSCAD להדפסה</p>
+</header>
+
+<main>
+  <section class="preview" aria-label="תצוגה מקדימה">
+    <svg viewBox="-160 -160 320 320" role="img" aria-label="תצוגת הקליקר">
+      <path id="shapePath" stroke="rgba(0,0,0,.25)" stroke-width="2"></path>
+      <circle id="holeCircle" cx="0" cy="-60" r="9" fill="#f4f6fb" stroke="rgba(0,0,0,.3)" stroke-width="2"></circle>
+      <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,.14)"></circle>
+      <text id="previewText" x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-weight="bold"></text>
+    </svg>
+    <div id="sizeLabel" class="size-label">40 מ"מ</div>
+  </section>
+
+  <section class="controls">
+    <h2>צורה</h2>
+    <div class="row">
+      <button data-shape="circle">⭕ עיגול</button>
+      <button data-shape="square">⬜ ריבוע</button>
+      <button data-shape="hexagon">⬡ משושה</button>
+      <button data-shape="heart">❤️ לב</button>
+      <button data-shape="star">⭐ כוכב</button>
+    </div>
+
+    <h2>טקסט על הקליקר</h2>
+    <input id="textInput" type="text" value="ינאי" maxlength="20" placeholder="השם שלך">
+
+    <h2>גודל</h2>
+    <input id="sizeRange" type="range" min="20" max="80" value="40" step="1">
+
+    <h2>צבעים</h2>
+    <div class="row colors">
+      <label>בסיס <input id="baseColor" type="color" value="#2563eb"></label>
+      <label>טקסט <input id="textColor" type="color" value="#ffffff"></label>
+    </div>
+
+    <h2>אפשרויות</h2>
+    <div class="row">
+      <button id="holeToggle">חור למחזיק: כן ✓</button>
+      <button data-raised="1">טקסט בולט</button>
+      <button data-raised="0">טקסט חרוט</button>
+    </div>
+
+    <button id="downloadBtn" class="primary">⬇️ הורד קובץ OpenSCAD (.scad)</button>
+    <button id="copyBtn" class="secondary">📋 העתק הגדרות</button>
+    <p id="status" class="status" aria-live="polite"></p>
+    <p class="note">הקובץ שיורד הוא OpenSCAD. פתח אותו ב־OpenSCAD, ייצא STL, והדפס ב־Bambu. הצבעים שתבחר כאן הם לתצוגה ולבחירת פילמנט ב־AMS.</p>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
