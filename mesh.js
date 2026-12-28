@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v3 — original geometry engine.
+// Clicker Generator v5 — original geometry engine.
 // Builds closed triangle meshes in millimeters: body frame with a real
 // 14x14 Cherry MX socket hole, merged color-region prisms, and a cap
 // with an MX stem cross. Exports multicolor 3MF (stored-zip + XML)
@@ -89,6 +89,92 @@ function addPrism(out, ptsIn, z0, z1) {
   for (let i = 0; i < pts.length; i++) {
     const j = (i + 1) % pts.length;
     quad(out, bot[i], bot[j], top[j], top[i]);
+  }
+}
+
+// prism with a centered rectangular through-hole (MX socket in a
+// shaped body). Top/bottom triangulated by bridging the hole into the
+// outer polygon and ear-clipping; returns false if the triangulated
+// area does not match, so the caller can fall back to a cell body.
+function pointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function addPrismWithRectHole(out, ptsIn, hx, hy, z0, z1) {
+  let pts = ptsIn.filter((p, i) => {
+    const q = ptsIn[(i + 1) % ptsIn.length];
+    return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9;
+  });
+  if (signedArea(pts) < 0) pts = pts.slice().reverse();
+  // hole corners, clockwise (opposite the CCW outer polygon)
+  let hole = [[-hx, -hy], [-hx, hy], [hx, hy], [hx, -hy]];
+  // bridge from the outer vertex nearest the hole's top-right corner
+  let oi = 0, best = Infinity;
+  pts.forEach(([x, y], i) => {
+    const d = Math.hypot(x - hx, y - hy);
+    if (d < best) { best = d; oi = i; }
+  });
+  // rotate hole so it starts at its corner nearest that outer vertex
+  let hi = 0; best = Infinity;
+  hole.forEach(([x, y], i) => {
+    const d = Math.hypot(x - pts[oi][0], y - pts[oi][1]);
+    if (d < best) { best = d; hi = i; }
+  });
+  hole = hole.slice(hi).concat(hole.slice(0, hi));
+  const merged = [
+    ...pts.slice(0, oi + 1),
+    ...hole,
+    hole[0],
+    pts[oi],
+    ...pts.slice(oi + 1),
+  ];
+  const tris = earClip(merged);
+  // verify triangulated area = outer area - hole area
+  let area = 0;
+  for (const [a, b, c] of tris) {
+    const A = merged[a], B = merged[b], C = merged[c];
+    area += Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) / 2;
+  }
+  const expected = Math.abs(signedArea(pts)) - 4 * hx * hy;
+  if (Math.abs(area - expected) > expected * 0.02 + 0.5) return false;
+  const top = merged.map(([x, y]) => [x, y, z1]);
+  const bot = merged.map(([x, y]) => [x, y, z0]);
+  const ccw = signedArea(merged) > 0;
+  for (const [a, b, c] of tris) {
+    if (ccw) { tri(out, top[a], top[b], top[c]); tri(out, bot[a], bot[c], bot[b]); }
+    else { tri(out, top[a], top[c], top[b]); tri(out, bot[a], bot[b], bot[c]); }
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const j = (i + 1) % pts.length;
+    quad(out, [pts[i][0], pts[i][1], z0], [pts[j][0], pts[j][1], z0],
+      [pts[j][0], pts[j][1], z1], [pts[i][0], pts[i][1], z1]);
+  }
+  for (let i = 0; i < hole.length; i++) {
+    const j = (i + 1) % hole.length;
+    quad(out, [hole[j][0], hole[j][1], z0], [hole[i][0], hole[i][1], z0],
+      [hole[i][0], hole[i][1], z1], [hole[j][0], hole[j][1], z1]);
+  }
+  return true;
+}
+// fallback shaped body: raster cells inside the polygon, minus socket
+function addCellBody(out, pts, width, depth, thick, socket) {
+  const cols = 72, cell = width / cols;
+  const rows = Math.max(8, Math.round(depth / cell));
+  const cells = new Array(cols * rows).fill(-1);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const cx = -width / 2 + (x + 0.5) * cell;
+    const cy = depth / 2 - (y + 0.5) * (depth / rows);
+    if (!pointInPolygon(cx, cy, pts)) continue;
+    if (socket && Math.abs(cx) < MX.socket / 2 && Math.abs(cy) < MX.socket / 2) continue;
+    cells[y * cols + x] = 0;
+  }
+  for (const r of mergeRects(cells, cols, rows, 0)) {
+    addBox(out, -width / 2 + r.x * cell, depth / 2 - (r.y + r.rh) * (depth / rows),
+      0, r.rw * cell, r.rh * (depth / rows), thick);
   }
 }
 
@@ -198,34 +284,58 @@ function buildModel(o) {
   const width = mClamp(o.widthMm || 48, 28, 90);
   const thick = mClamp(o.thickness || 5, 3, 9);
   const ph = mClamp(o.pixelHeight || 2, 0.8, 4);
-  let depth = width;
+  let depth = mClamp(o.depthMm || width, 24, 90);
 
-  if (o.mode === "image" && o.grid) {
-    const { w, h, cells, palette } = o.grid;
+  // artwork color regions (grid), clipped by the caller to body+socket
+  const grid = o.grid && o.grid.palette && o.grid.palette.length ? o.grid : null;
+  if (grid && !o.depthMm) depth = mClamp(width * grid.h / grid.w, 24, 90);
+
+  const body = [];
+  const bodyPts = o.bodyShapePoints || null;
+  if (bodyPts) {
+    let ok = false;
+    if (o.mxSocket) {
+      const trial = [];
+      ok = addPrismWithRectHole(trial, bodyPts, MX.socket / 2, MX.socket / 2, 0, thick);
+      if (ok) body.push(...trial);
+    }
+    if (!ok) {
+      if (o.mxSocket) addCellBody(body, bodyPts, width, depth, thick, true);
+      else addPrism(body, bodyPts, 0, thick);
+    }
+  } else if (o.mxSocket) {
+    addFrame(body, width, depth, MX.socket, MX.socket, 0, thick);
+  } else {
+    addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
+  }
+  if (o.keychain) {
+    const pos = o.keychainPos || "top";
+    const ring = {
+      top: [0, depth / 2 + 2.5], bottom: [0, -depth / 2 - 2.5],
+      right: [width / 2 + 2.5, 0], left: [-width / 2 - 2.5, 0],
+    }[pos] || [0, depth / 2 + 2.5];
+    addRing(body, ring[0], ring[1], 5.5, 2.4, 0, thick);
+  }
+  objects.push({
+    name: "body",
+    color: o.bodyColor || o.baseColor || "#2563eb",
+    triangles: body,
+  });
+
+  if (grid) {
+    const { w, h, cells, palette } = grid;
     const cell = width / w;
-    depth = cell * h;
-    const body = [];
-    if (o.mxSocket) addFrame(body, width, depth, MX.socket, MX.socket, 0, thick);
-    else addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
-    if (o.keychain) addRing(body, 0, depth / 2 + 2.5, 5.5, 2.4, 0, thick);
-    objects.push({ name: "body", color: o.bodyColor || "#1f2937", triangles: body });
+    const cellD = depth / h;
     palette.forEach((hex, ci) => {
       const tris = [];
       for (const r of mergeRects(cells, w, h, ci)) {
         addBox(tris,
           -width / 2 + r.x * cell,
-          depth / 2 - (r.y + r.rh) * cell,
-          thick, r.rw * cell, r.rh * cell, ph);
+          depth / 2 - (r.y + r.rh) * cellD,
+          thick, r.rw * cell, r.rh * cellD, ph);
       }
       if (tris.length) objects.push({ name: "color_" + (ci + 1), color: hex, triangles: tris });
     });
-  } else {
-    const pts = o.shapePoints || roundedRectPoints(width, width, 6);
-    depth = width;
-    const body = [];
-    addPrism(body, pts, 0, thick);
-    if (o.keychain) addRing(body, 0, width / 2 + 1.5, 5.5, 2.4, 0, thick);
-    objects.push({ name: "body", color: o.baseColor || "#2563eb", triangles: body });
   }
 
   if (o.cap) {
@@ -236,8 +346,6 @@ function buildModel(o) {
     if (o.capLayout === "preview") {
       addCap(tris, 0, 0, capW, capD, plateT, thick + ph + MX.stemLength + 7);
     } else {
-      // print layout: cap beside the body, stem up for clean printing:
-      // plate on the bed, stem cross on top of the plate.
       const cx = width / 2 + capW / 2 + 6;
       const plate = roundedRectPoints(capW, capD, Math.min(4, capW * 0.18))
         .map(([x, y]) => [x + cx, y]);
@@ -435,7 +543,8 @@ color("${o.capColor || "#ffb020"}")
 }
 
 const MeshEngine = {
-  MX, addBox, addPrism, addFrame, addRing, addCap, mergeRects,
+  MX, addBox, addPrism, addPrismWithRectHole, addCellBody, pointInPolygon,
+  addFrame, addRing, addCap, mergeRects,
   stemCrossPoints, addStemCross, roundedRectPoints, buildModel, validateMesh,
   crc32, zipStored, generate3mf, capScad,
 };

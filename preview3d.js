@@ -1,5 +1,5 @@
 "use strict";
-// Original 3D preview: renders the same mm triangle meshes that get
+// Clicker Generator v5 — original 3D preview: renders the same mm triangle meshes that get
 // exported, using Three.js from CDN. Drag = rotate, wheel/pinch = zoom,
 // two-finger drag / right-drag = pan. Falls back gracefully if the CDN
 // is unreachable (the 2D preview stays available).
@@ -17,7 +17,7 @@
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(42, 1.25, 1, 2000);
       target = new THREE.Vector3(0, 0, 4);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.25));
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe8f5, 1.35));
       scene.add(new THREE.AmbientLight(0xffffff, 0.45));
       const key = new THREE.DirectionalLight(0xffffff, 0.9);
       key.position.set(60, -40, 120);
@@ -99,7 +99,7 @@
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       geo.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(obj.color), emissive: new THREE.Color(obj.color), emissiveIntensity: 0.18, roughness: 0.55, metalness: 0.05,
+        color: new THREE.Color(obj.color), emissive: new THREE.Color(obj.color), emissiveIntensity: 0.12, roughness: 0.55, metalness: 0.05,
         flatShading: true,
       });
       group.add(new THREE.Mesh(geo, mat));

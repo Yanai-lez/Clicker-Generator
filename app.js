@@ -1,7 +1,8 @@
 "use strict";
-// Clicker Generator v4 — original code.
-// Image -> small color palette -> pixel grid -> multicolor OpenSCAD / STL,
-// plus a shape+text mode. All geometry in millimeters.
+// Clicker Generator v5 — original code and design.
+// Layered element editor (image/logo, presets, text, shapes, icons)
+// rasterized to a small color palette, then exported as multicolor
+// 3MF / STL / OpenSCAD using mesh.js. All geometry in millimeters.
 
 // ---------- small helpers ----------
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
@@ -13,17 +14,13 @@ function rgbToHex(r, g, b) {
   const p = (v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0");
   return "#" + p(r) + p(g) + p(b);
 }
-function shade(hex, f) {
-  const [r, g, b] = hexToRgb(hex);
-  return rgbToHex(r * f, g * f, b * f);
-}
+let uidCounter = 1;
+function uid() { return "el" + (uidCounter++) + "_" + Math.random().toString(36).slice(2, 7); }
 
 // ---------- palette quantization (deterministic k-means) ----------
-// pixels: array of [r,g,b] or null (transparent / removed background)
 function quantize(pixels, colorCount) {
   const solid = pixels.filter(Boolean);
   if (!solid.length) return { palette: [], cells: pixels.map(() => -1) };
-  // seed centers from the most common coarse colors
   const freq = new Map();
   for (const [r, g, b] of solid) {
     const k = (r >> 4) + "," + (g >> 4) + "," + (b >> 4);
@@ -52,7 +49,6 @@ function quantize(pixels, colorCount) {
       return s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : c;
     });
   }
-  // drop empty centers, remap
   const used = [...new Set(assign.filter((a) => a >= 0))].sort((a, b) => a - b);
   const remap = new Map(used.map((old, i) => [old, i]));
   return {
@@ -60,8 +56,6 @@ function quantize(pixels, colorCount) {
     cells: assign.map((a) => (a < 0 ? -1 : remap.get(a))),
   };
 }
-
-// majority filter: a lone pixel surrounded by another color flips to it
 function smoothCells(cells, w, h) {
   const out = cells.slice();
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -78,8 +72,6 @@ function smoothCells(cells, w, h) {
   }
   return out;
 }
-
-// merge horizontal runs of the same color: [{color,x,y,len}]
 function runsOf(cells, w, h) {
   const runs = [];
   for (let y = 0; y < h; y++) {
@@ -95,291 +87,6 @@ function runsOf(cells, w, h) {
   }
   return runs;
 }
-
-// ---------- built-in pixel presets (original patterns) ----------
-const PRESETS = {
-  heart: { palette: ["#e63946"], rows: [
-    ".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX",
-    ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."] },
-  smiley: { palette: ["#ffd23f", "#222222"], rows: [
-    "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
-    "XoXXXXXoX", "XXoooooXX", ".XXXXXXX.", "..XXXXX.."] },
-  star: { palette: ["#ffb020"], rows: [
-    "....X....", "....X....", "...XXX...", "XXXXXXXXX",
-    ".XXXXXXX.", "..XXXXX..", ".XX...XX.", "XX.....XX"] },
-  bolt: { palette: ["#ffe600", "#2563eb"], rows: [
-    "....XXXX.", "...XXXX..", "..XXXX...", ".XXXXXX..",
-    "....XXX..", "...XXX...", "..XX.....", ".XX......"] },
-  crown: { palette: ["#ffb020", "#e63946"], rows: [
-    "X...X...X", "XX..X..XX", "XXX.X.XXX", "XXXXXXXXX",
-    "XoXXoXXoX", "XXXXXXXXX", ".XXXXXXX.", "........."] },
-  mushroom: { palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
-    "..XXXXX..", ".XoXXXoX.", "XXoXXXoXX", "XXXXXXXXX",
-    "...bbb...", "...bbb...", "..bbbbb..", "........."] },
-  rocket: { palette: ["#e5e7eb", "#e63946", "#2563eb"], rows: [
-    "....X....", "...XXX...", "...XoX...", "...XXX...",
-    "..XXXXX..", ".ooXXXoo.", "oo.XXX.oo", "....b...."] },
-  cat: { palette: ["#f59e0b", "#222222"], rows: [
-    "XX.....XX", "XXX...XXX", "XXXXXXXXX", "XoXXXXXoX",
-    "XXXXXXXXX", "XXXoooXXX", ".XXXXXXX.", "..X...X.."] },
-  flower: { palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
-    "..XX.XX..", ".XXXXXXX.", "XX.ooo.XX", "XX.ooo.XX",
-    ".XXXXXXX.", "..XX.XX..", "....b....", "...bbb..."] },
-  ghost: { palette: ["#f8fafc", "#222222"], rows: [
-    "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
-    "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "X.XX.XX.X"] },
-  dice: { palette: ["#f8fafc", "#e63946"], rows: [
-    "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "XXXXoXXXX",
-    "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "........."] },
-  note: { palette: ["#8b5cf6"], rows: [
-    ".....XXXX", ".....X..X", ".....X...", ".....X...",
-    ".....X...", "..XXXX...", ".XXXXXX..", "..XXXX..."] },
-};
-// preset rows use X=palette[0], o=palette[1], b=palette[2]
-function presetCharIndex(ch) { return ch === "o" ? 1 : ch === "b" ? 2 : 0; }
-function presetGrid(name, targetW) {
-  const p = PRESETS[name] || PRESETS.heart;
-  const sw = p.rows[0].length, sh = p.rows.length;
-  const w = targetW, h = Math.max(4, Math.round(targetW * sh / sw));
-  const cells = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const ch = p.rows[Math.floor(y * sh / h)][Math.floor(x * sw / w)];
-    cells.push(ch === "." ? -1 : Math.min(presetCharIndex(ch), p.palette.length - 1));
-  }
-  return { w, h, cells, palette: p.palette.slice() };
-}
-
-// ---------- shape mode (from v1) ----------
-const SHAPES = ["circle", "square", "hexagon", "heart", "star", "diamond", "oval", "triangle", "cloud"];
-const FONTS = {
-  bold: { css: "bold Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
-  rounded: { css: "bold 'Arial Rounded MT Bold', Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
-  serif: { css: "bold Georgia, serif", scad: "Liberation Serif:style=Bold" },
-  mono: { css: "bold 'Courier New', monospace", scad: "Liberation Mono:style=Bold" },
-  hand: { css: "'Comic Sans MS', cursive", scad: "Liberation Sans:style=Italic" },
-};
-function shapePoints(shape, size) {
-  const r = size / 2;
-  if (shape === "circle") {
-    const pts = [];
-    for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
-    return pts;
-  }
-  if (shape === "oval") {
-    const pts = [];
-    for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; pts.push([r * Math.cos(a), r * 0.72 * Math.sin(a)]); }
-    return pts;
-  }
-  if (shape === "diamond") return [[0, r], [r * 0.72, 0], [0, -r], [-r * 0.72, 0]];
-  if (shape === "triangle") return [[0, r], [r * 0.9, -r * 0.75], [-r * 0.9, -r * 0.75]];
-  if (shape === "cloud") {
-    const pts = [];
-    const bumps = [[-0.55, -0.1, 0.34], [-0.2, 0.18, 0.42], [0.25, 0.22, 0.46], [0.58, -0.08, 0.32]];
-    for (let i = 0; i <= 72; i++) {
-      const a = i / 72 * Math.PI * 2;
-      let rr = 0.3;
-      for (const [bx, by, br] of bumps) {
-        const d = Math.hypot(Math.cos(a) - bx, Math.sin(a) - by);
-        rr = Math.max(rr, br + 0.55 - d * 0.55);
-      }
-      pts.push([Math.cos(a) * rr * size * 0.62, Math.sin(a) * rr * size * 0.55]);
-    }
-    return pts;
-  }
-  if (shape === "square") {
-    const c = size * 0.18, pts = [];
-    for (const [cx, cy, start] of [[r - c, r - c, 0], [-r + c, r - c, 90], [-r + c, -r + c, 180], [r - c, -r + c, 270]]) {
-      for (let i = 0; i <= 5; i++) {
-        const a = (start + i / 5 * 90) * Math.PI / 180;
-        pts.push([cx + c * Math.cos(a), cy + c * Math.sin(a)]);
-      }
-    }
-    return pts;
-  }
-  if (shape === "hexagon") return hexPoints(r);
-  if (shape === "star") return starPoints(r, r * 0.48);
-  return heartPoints(size);
-}
-function starPoints(outer, inner, n = 5) {
-  const pts = [];
-  for (let i = 0; i < n * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = (Math.PI / n) * i - Math.PI / 2;
-    pts.push([r * Math.cos(a), r * Math.sin(a)]);
-  }
-  return pts;
-}
-function heartPoints(size, steps = 48) {
-  const pts = [];
-  for (let i = 0; i < steps; i++) {
-    const t = (i / steps) * Math.PI * 2;
-    const x = 16 * Math.pow(Math.sin(t), 3);
-    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    pts.push([(x / 34) * size, (y / 34) * size]);
-  }
-  return pts;
-}
-function hexPoints(r) {
-  const pts = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i + Math.PI / 6;
-    pts.push([r * Math.cos(a), r * Math.sin(a)]);
-  }
-  return pts;
-}
-function shapePath(shape, size) {
-  const r = size / 2;
-  if (shape === "circle") return `M ${-r} 0 A ${r} ${r} 0 1 0 ${r} 0 A ${r} ${r} 0 1 0 ${-r} 0 Z`;
-  if (shape === "square") {
-    const c = size * 0.18;
-    return [`M ${-r + c} ${-r}`, `H ${r - c}`, `Q ${r} ${-r} ${r} ${-r + c}`,
-      `V ${r - c}`, `Q ${r} ${r} ${r - c} ${r}`, `H ${-r + c}`,
-      `Q ${-r} ${r} ${-r} ${r - c}`, `V ${-r + c}`, `Q ${-r} ${-r} ${-r + c} ${-r}`, "Z"].join(" ");
-  }
-  let pts = shapePoints(shape, size).map(([x, y]) => [x, -y]);
-  return pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ") + " Z";
-}
-function scadPoints(pts) {
-  return "[" + pts.map(([x, y]) => `[${x.toFixed(2)}, ${y.toFixed(2)}]`).join(", ") + "]";
-}
-function escapeScadText(s) { return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"'); }
-
-// ---------- OpenSCAD export: image mode ----------
-function generateImageScad(o) {
-  // o: {grid:{w,h,cells,palette}, widthMm, thickness, pixelHeight, mxSocket, keychain, bodyColor}
-  const { w, h, cells, palette } = o.grid;
-  const width = clamp(o.widthMm || 48, 28, 90);
-  const cell = width / w;
-  const depth = cell * h;
-  const thick = clamp(o.thickness || 5, 3, 9);
-  const ph = clamp(o.pixelHeight || 2, 0.8, 4);
-  const runs = runsOf(cells, w, h);
-  const byColor = palette.map((_, ci) => runs.filter((r) => r.color === ci));
-  const f = (v) => Number(v.toFixed(3));
-  let s = `// Clicker generated by Clicker-Generator (image mode)
-// ${w}x${h} pixels, ${palette.length} colors, ${width} mm wide.
-// Each color is its own module: assign one AMS filament per module in
-// Bambu Studio by splitting the exported STL/3MF into objects, or render
-// one module at a time. PLA, 0.2 mm layers, no supports.
-
-$fn = 64;
-width = ${f(width)}; depth = ${f(depth)}; cell = ${f(cell)};
-body_thickness = ${f(thick)}; pixel_height = ${f(ph)};
-
-module body() {
-  difference() {
-    linear_extrude(height = body_thickness)
-      offset(r = 3) square([width - 6, depth - 6], center = true);
-`;
-  if (o.mxSocket) s += `    // Cherry MX plate-mount socket, 14 x 14 mm
-    translate([0, 0, -1]) cube([14, 14, body_thickness + 2], center = true);
-`;
-  if (o.keychain) s += `    // keychain hole
-    translate([0, depth / 2 - 4, -1]) cylinder(h = body_thickness + 2, r = 2.2);
-`;
-  s += `  }
-}
-`;
-  byColor.forEach((list, ci) => {
-    s += `\nmodule color_${ci + 1}() { // ${palette[ci]}\n`;
-    for (const r of list) {
-      const x = -width / 2 + r.x * cell;
-      const y = depth / 2 - (r.y + 1) * cell;
-      s += `  translate([${f(x)}, ${f(y)}, body_thickness]) cube([${f(r.len * cell)}, ${f(cell)}, pixel_height]);\n`;
-    }
-    s += `}\n`;
-  });
-  s += `\ncolor("${o.bodyColor || "#1f2937"}") body();\n`;
-  palette.forEach((hex, ci) => { s += `color("${hex}") color_${ci + 1}();\n`; });
-  return s;
-}
-
-// ---------- OpenSCAD export: shape+text mode ----------
-function generateShapeScad(o) {
-  const shape = SHAPES.includes(o.shape) ? o.shape : "circle";
-  const size = clamp(o.widthMm || 48, 28, 90);
-  const text = escapeScadText((o.text || "").slice(0, 20));
-  const thick = clamp(o.thickness || 5, 3, 9);
-  const r = size / 2;
-  let base2d;
-  if (shape === "circle") base2d = `circle(r = ${r});`;
-  else if (shape === "square") base2d = `offset(r = ${(size * 0.18).toFixed(2)}) square(${size} - 2 * ${(size * 0.18).toFixed(2)}, center = true);`;
-  else base2d = `polygon(points = ${scadPoints(shapePoints(shape, size))});`;
-  const fontSize = Math.max(4, Math.min(size * 0.28, (size * 1.1) / Math.max(1, text.length)));
-  return `// Clicker generated by Clicker-Generator (shape mode)
-// Shape: ${shape}, size: ${size} mm, text: "${text}"
-$fn = 96;
-thickness = ${thick};
-text_height = 1.2;
-module base_2d() { ${base2d} }
-module clicker_text() {
-  linear_extrude(height = text_height)
-    text("${text}", size = ${fontSize.toFixed(2)}, halign = "center", valign = "center",
-         font = "${(FONTS[o.font] || FONTS.bold).scad}");
-}
-difference() {
-  union() {
-    color("${o.baseColor || "#2563eb"}") linear_extrude(height = thickness) base_2d();
-${o.raised && text ? `    color("${o.textColor || "#ffffff"}") translate([0, 0, thickness]) clicker_text();` : ""}
-  }
-${!o.raised && text ? `  translate([0, 0, thickness - text_height + 0.01]) clicker_text();` : ""}
-${o.mxSocket ? `  translate([0, 0, -1]) cube([14, 14, thickness + 2], center = true); // MX socket` : ""}
-${o.keychain ? `  translate([0, ${(r * 0.78).toFixed(2)}, -1]) cylinder(h = thickness + 2, r = 2.2);` : ""}
-}
-`;
-}
-
-// ---------- binary STL export (single color geometry) ----------
-function boxTriangles(x, y, z, dx, dy, dz, out) {
-  const v = [
-    [x, y, z], [x + dx, y, z], [x + dx, y + dy, z], [x, y + dy, z],
-    [x, y, z + dz], [x + dx, y, z + dz], [x + dx, y + dy, z + dz], [x, y + dy, z + dz],
-  ];
-  const faces = [
-    [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7],
-    [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
-    [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
-  ];
-  for (const f of faces) out.push([v[f[0]], v[f[1]], v[f[2]]]);
-}
-function trianglesToStl(tris) {
-  const buf = new ArrayBuffer(84 + tris.length * 50);
-  const dv = new DataView(buf);
-  dv.setUint32(80, tris.length, true);
-  let off = 84;
-  for (const [a, b, c] of tris) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz) || 1; nx /= len; ny /= len; nz /= len;
-    for (const val of [nx, ny, nz, ...a, ...b, ...c]) { dv.setFloat32(off, val, true); off += 4; }
-    dv.setUint16(off, 0, true); off += 2;
-  }
-  return buf;
-}
-function generateImageStl(o) {
-  const { w, h, cells } = o.grid;
-  const width = clamp(o.widthMm || 48, 28, 90);
-  const cell = width / w, depth = cell * h;
-  const thick = clamp(o.thickness || 5, 3, 9);
-  const ph = clamp(o.pixelHeight || 2, 0.8, 4);
-  const tris = [];
-  if (o.mxSocket) {
-    // body as 4 boxes around the 14x14 socket hole
-    const hx = 7, hy = 7, W = width / 2, D = depth / 2;
-    boxTriangles(-W, hy, 0, width, D - hy, thick, tris);
-    boxTriangles(-W, -D, 0, width, D - hy, thick, tris);
-    boxTriangles(-W, -hy, 0, W - hx, 2 * hy, thick, tris);
-    boxTriangles(hx, -hy, 0, W - hx, 2 * hy, thick, tris);
-  } else {
-    boxTriangles(-width / 2, -depth / 2, 0, width, depth, thick, tris);
-  }
-  for (const r of runsOf(cells, w, h)) {
-    boxTriangles(-width / 2 + r.x * cell, depth / 2 - (r.y + 1) * cell, thick, r.len * cell, cell, ph, tris);
-  }
-  return trianglesToStl(tris);
-}
-
 const FILAMENT_COLORS = ["#ffffff", "#000000", "#e63946", "#f97316", "#ffd23f",
   "#22c55e", "#2563eb", "#8b5cf6", "#ec4899", "#8d6e63", "#9ca3af", "#06b6d4"];
 function snapToFilaments(palette) {
@@ -400,165 +107,652 @@ function adjustPixel(r, g, b, brightness, contrast) {
   return [adj(r), adj(g), adj(b)];
 }
 
-function paramsText(o) {
-  const lines = [
-    `מצב: ${o.mode === "image" ? "תמונה" : "צורה וטקסט"}`,
-    `רוחב: ${o.widthMm} מ"מ`,
-    `עובי גוף: ${o.thickness} מ"מ`,
-    `חור למתג MX: ${o.mxSocket ? "כן" : "לא"}`,
-    `חור למחזיק מפתחות: ${o.keychain ? "כן" : "לא"}`,
-  ];
-  if (o.mode === "image") {
-    lines.push(`פיקסלים: ${o.grid.w}×${o.grid.h}`);
-    lines.push(`צבעים: ${o.grid.palette.join(", ")}`);
-  } else {
-    lines.push(`צורה: ${o.shape}`, `טקסט: ${o.text || "(בלי)"}`);
+// ---------- built-in pixel presets (original patterns) ----------
+const PRESETS = {
+  heart: { label: "❤️ לב", palette: ["#e63946"], rows: [
+    ".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX",
+    ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."] },
+  smiley: { label: "😀 סמיילי", palette: ["#ffd23f", "#222222"], rows: [
+    "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
+    "XoXXXXXoX", "XXoooooXX", ".XXXXXXX.", "..XXXXX.."] },
+  star: { label: "⭐ כוכב", palette: ["#ffb020"], rows: [
+    "....X....", "....X....", "...XXX...", "XXXXXXXXX",
+    ".XXXXXXX.", "..XXXXX..", ".XX...XX.", "XX.....XX"] },
+  bolt: { label: "⚡ ברק", palette: ["#ffe600", "#2563eb"], rows: [
+    "....XXXX.", "...XXXX..", "..XXXX...", ".XXXXXX..",
+    "....XXX..", "...XXX...", "..XX.....", ".XX......"] },
+  crown: { label: "👑 כתר", palette: ["#ffb020", "#e63946"], rows: [
+    "X...X...X", "XX..X..XX", "XXX.X.XXX", "XXXXXXXXX",
+    "XoXXoXXoX", "XXXXXXXXX", ".XXXXXXX.", "........."] },
+  mushroom: { label: "🍄 פטרייה", palette: ["#e63946", "#ffffff", "#f2d5a0"], rows: [
+    "..XXXXX..", ".XoXXXoX.", "XXoXXXoXX", "XXXXXXXXX",
+    "...bbb...", "...bbb...", "..bbbbb..", "........."] },
+  rocket: { label: "🚀 רקטה", palette: ["#cbd5e1", "#e63946", "#2563eb"], rows: [
+    "....X....", "...XXX...", "...XoX...", "...XXX...",
+    "..XXXXX..", ".ooXXXoo.", "oo.XXX.oo", "....b...."] },
+  cat: { label: "🐱 חתול", palette: ["#f59e0b", "#222222"], rows: [
+    "XX.....XX", "XXX...XXX", "XXXXXXXXX", "XoXXXXXoX",
+    "XXXXXXXXX", "XXXoooXXX", ".XXXXXXX.", "..X...X.."] },
+  flower: { label: "🌸 פרח", palette: ["#ec4899", "#ffd23f", "#22c55e"], rows: [
+    "..XX.XX..", ".XXXXXXX.", "XX.ooo.XX", "XX.ooo.XX",
+    ".XXXXXXX.", "..XX.XX..", "....b....", "...bbb..."] },
+  ghost: { label: "👻 רוח", palette: ["#e2e8f0", "#222222"], rows: [
+    "..XXXXX..", ".XXXXXXX.", "XXoXXXoXX", "XXXXXXXXX",
+    "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "X.XX.XX.X"] },
+  dice: { label: "🎲 קובייה", palette: ["#f1f5f9", "#e63946"], rows: [
+    "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "XXXXoXXXX",
+    "XXXXXXXXX", "XoXXXXXoX", "XXXXXXXXX", "........."] },
+  note: { label: "🎵 תו", palette: ["#8b5cf6"], rows: [
+    ".....XXXX", ".....X..X", ".....X...", ".....X...",
+    ".....X...", "..XXXX...", ".XXXXXX..", "..XXXX..."] },
+};
+function presetCharIndex(ch) { return ch === "o" ? 1 : ch === "b" ? 2 : 0; }
+function presetGrid(name, targetW) {
+  const p = PRESETS[name] || PRESETS.heart;
+  const sw = p.rows[0].length, sh = p.rows.length;
+  const w = targetW, h = Math.max(4, Math.round(targetW * sh / sw));
+  const cells = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = p.rows[Math.floor(y * sh / h)][Math.floor(x * sw / w)];
+    cells.push(ch === "." ? -1 : Math.min(presetCharIndex(ch), p.palette.length - 1));
   }
-  return lines.join("\n");
+  return { w, h, cells, palette: p.palette.slice() };
+}
+
+// ---------- shapes & fonts ----------
+const BODY_SHAPES = [
+  ["rounded", "▢ מעוגל"], ["circle", "⭕ עיגול"], ["square", "⬜ ריבוע"],
+  ["hexagon", "⬡ משושה"], ["heart", "❤️ לב"], ["star", "⭐ כוכב"],
+  ["diamond", "💎 יהלום"], ["oval", "🥚 אליפסה"], ["triangle", "🔺 משולש"],
+  ["cloud", "☁️ ענן"],
+];
+const SHAPES = BODY_SHAPES.map(([s]) => s).filter((s) => s !== "rounded");
+const FONTS = {
+  bold: { css: "bold Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
+  rounded: { css: "bold 'Arial Rounded MT Bold', Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
+  serif: { css: "bold Georgia, serif", scad: "Liberation Serif:style=Bold" },
+  mono: { css: "bold 'Courier New', monospace", scad: "Liberation Mono:style=Bold" },
+  hand: { css: "'Comic Sans MS', cursive", scad: "Liberation Sans:style=Italic" },
+};
+function starPoints(outer, inner, n = 5) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = (Math.PI / n) * i - Math.PI / 2;
+    pts.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  return pts;
+}
+function heartPoints(size, steps = 56) {
+  const pts = [];
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    pts.push([(x / 34) * size, (y / 34) * size]);
+  }
+  return pts;
+}
+function hexPoints(r) {
+  const pts = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i + Math.PI / 6;
+    pts.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  return pts;
+}
+// polygon points for a shape, width = size, height = sizeY (default size), y up
+function shapePoints(shape, size, sizeY) {
+  const sy = sizeY || size;
+  const rx = size / 2, ry = sy / 2;
+  const scaleY = (pts) => pts.map(([x, y]) => [x, y * sy / size]);
+  if (shape === "circle" || shape === "oval") {
+    const pts = [];
+    for (let i = 0; i < 64; i++) {
+      const a = i / 64 * Math.PI * 2;
+      pts.push([rx * Math.cos(a), ry * (shape === "oval" ? 0.78 : 1) * Math.sin(a)]);
+    }
+    return pts;
+  }
+  if (shape === "diamond") return [[0, ry], [rx * 0.72, 0], [0, -ry], [-rx * 0.72, 0]];
+  if (shape === "triangle") return [[0, ry], [rx * 0.92, -ry * 0.78], [-rx * 0.92, -ry * 0.78]];
+  if (shape === "cloud") {
+    const pts = [];
+    const bumps = [[-0.55, -0.1, 0.34], [-0.2, 0.18, 0.42], [0.25, 0.22, 0.46], [0.58, -0.08, 0.32]];
+    for (let i = 0; i <= 80; i++) {
+      const a = i / 80 * Math.PI * 2;
+      let rr = 0.3;
+      for (const [bx, by, br] of bumps) {
+        const d = Math.hypot(Math.cos(a) - bx, Math.sin(a) - by);
+        rr = Math.max(rr, br + 0.55 - d * 0.55);
+      }
+      pts.push([Math.cos(a) * rr * size * 0.62, Math.sin(a) * rr * sy * 0.55]);
+    }
+    return pts;
+  }
+  if (shape === "square" || shape === "rounded") {
+    const c = Math.min(size, sy) * (shape === "rounded" ? 0.22 : 0.1);
+    const pts = [];
+    for (const [cx, cy, start] of [[rx - c, ry - c, 0], [-rx + c, ry - c, 90],
+      [-rx + c, -ry + c, 180], [rx - c, -ry + c, 270]]) {
+      for (let i = 0; i <= 6; i++) {
+        const a = (start + i / 6 * 90) * Math.PI / 180;
+        pts.push([cx + c * Math.cos(a), cy + c * Math.sin(a)]);
+      }
+    }
+    return pts;
+  }
+  if (shape === "hexagon") return scaleY(hexPoints(rx));
+  if (shape === "star") return scaleY(starPoints(rx, rx * 0.48));
+  return scaleY(heartPoints(size));
+}
+// SVG path (y down) for shape centered at origin
+function shapePath(shape, size, sizeY) {
+  const pts = shapePoints(shape, size, sizeY).map(([x, y]) => [x, -y]);
+  return pts.map(([x, y], i) =>
+    `${i === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`).join(" ") + " Z";
+}
+function pointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// ---------- state ----------
+function makeElement(type, props) {
+  return Object.assign({
+    id: uid(), type, name: type, x: 0, y: 0, size: 30, rotation: 0,
+    flipX: false, flipY: false, visible: true,
+    color: "#e63946", text: "", font: "bold", shape: "heart",
+    preset: "heart", src: null, aspect: 1,
+  }, props || {});
+}
+function defaultState() {
+  const heart = makeElement("shape", {
+    name: "לב", shape: "heart", color: "#e63946", size: 27, y: 8,
+  });
+  const text = makeElement("text", {
+    name: "טקסט", text: "ינאי", color: "#2563eb", size: 11, y: -14,
+  });
+  return {
+    version: 5, customized: false,
+    body: {
+      shape: "rounded", width: 52, depth: 46, thickness: 5, artHeight: 1.6,
+      color: "#ffffff", mx: true, keychain: false, keychainPos: "top",
+      cap: true, capColor: "#ffb020",
+    },
+    art: {
+      resolution: 56, maxColors: 6, brightness: 0, contrast: 0,
+      bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
+    },
+    elements: [heart, text],
+    selectedId: heart.id,
+  };
+}
+function elementHeight(el) {
+  if (el.type === "image") return el.size / Math.max(0.1, el.aspect || 1);
+  if (el.type === "preset") {
+    const p = PRESETS[el.preset] || PRESETS.heart;
+    return el.size * p.rows.length / p.rows[0].length;
+  }
+  if (el.type === "text") return el.size * 0.85;
+  return el.size * 0.92;
+}
+function elementWidth(el) {
+  if (el.type === "text") return Math.max(el.size, el.size * 0.62 * (el.text || "").length);
+  return el.size;
+}
+function serializeState(state) {
+  return JSON.stringify(state);
+}
+function deserializeState(json) {
+  const s = typeof json === "string" ? JSON.parse(json) : json;
+  if (!s || !s.body || !Array.isArray(s.elements)) throw new Error("קובץ פרויקט לא תקין");
+  const d = defaultState();
+  const out = {
+    version: 5,
+    customized: !!s.customized,
+    body: Object.assign({}, d.body, s.body),
+    art: Object.assign({}, d.art, s.art),
+    elements: s.elements.map((el) => makeElement(el.type || "shape", el)),
+    selectedId: s.selectedId || null,
+  };
+  if (!out.elements.some((e) => e.id === out.selectedId)) {
+    out.selectedId = out.elements.length ? out.elements[out.elements.length - 1].id : null;
+  }
+  return out;
+}
+function encodeShare(state) {
+  const json = serializeState(state);
+  const b64 = typeof Buffer !== "undefined"
+    ? Buffer.from(json, "utf8").toString("base64")
+    : btoa(unescape(encodeURIComponent(json)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeShare(code) {
+  const b64 = code.replace(/-/g, "+").replace(/_/g, "/");
+  const json = typeof Buffer !== "undefined"
+    ? Buffer.from(b64, "base64").toString("utf8")
+    : decodeURIComponent(escape(atob(b64)));
+  return deserializeState(json);
+}
+// clip artwork cells to the body outline (inset) and the MX socket
+function clipGrid(grid, body) {
+  const { w, h, cells } = grid;
+  const cell = body.width / w, cellD = body.depth / h;
+  const insetPts = shapePoints(body.shape, body.width - 2, body.depth - 2);
+  const out = cells.slice();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (out[y * w + x] < 0) continue;
+    const cx = -body.width / 2 + (x + 0.5) * cell;
+    const cy = body.depth / 2 - (y + 0.5) * cellD;
+    if (!pointInPolygon(cx, cy, insetPts)) { out[y * w + x] = -1; continue; }
+    if (body.mx && Math.abs(cx) < 7.6 && Math.abs(cy) < 7.6) out[y * w + x] = -1;
+  }
+  return { w, h, cells: out, palette: grid.palette };
+}
+
+// ---------- OpenSCAD export ----------
+function escapeScadText(s) { return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"'); }
+function generateScad(state, grid) {
+  const b = state.body;
+  const f = (v) => Number(v.toFixed(3));
+  const cell = b.width / grid.w, cellD = b.depth / grid.h;
+  const runs = runsOf(grid.cells, grid.w, grid.h);
+  let body2d;
+  if (b.shape === "rounded") {
+    const r = Math.min(b.width, b.depth) * 0.22;
+    body2d = `offset(r = ${f(r)}) square([${f(b.width - 2 * r)}, ${f(b.depth - 2 * r)}], center = true);`;
+  } else {
+    const pts = shapePoints(b.shape, b.width, b.depth);
+    body2d = `polygon(points = [${pts.map(([x, y]) => `[${f(x)}, ${f(y)}]`).join(", ")}]);`;
+  }
+  let s = `// Clicker generated by Clicker-Generator v5
+// ${b.width} x ${b.depth} mm body, ${grid.palette.length} artwork colors.
+// Each color is its own module for AMS filament assignment. PLA, 0.2 mm
+// layers, no supports.
+$fn = 72;
+body_thickness = ${f(b.thickness)};
+art_height = ${f(b.artHeight)};
+
+module body() {
+  difference() {
+    linear_extrude(height = body_thickness) ${body2d}
+`;
+  if (b.mx) s += `    translate([0, 0, -1]) cube([14, 14, body_thickness + 2], center = true); // MX socket\n`;
+  if (b.keychain) {
+    const ring = { top: [0, b.depth / 2 + 2.5], bottom: [0, -b.depth / 2 - 2.5],
+      right: [b.width / 2 + 2.5, 0], left: [-b.width / 2 - 2.5, 0] }[b.keychainPos] || [0, b.depth / 2 + 2.5];
+    s += `    translate([${f(ring[0])}, ${f(ring[1])}, -1]) cylinder(h = body_thickness + 2, r = 2.4); // keychain hole\n`;
+  }
+  s += `  }\n}\n`;
+  if (b.keychain) {
+    const ring = { top: [0, b.depth / 2 + 2.5], bottom: [0, -b.depth / 2 - 2.5],
+      right: [b.width / 2 + 2.5, 0], left: [-b.width / 2 - 2.5, 0] }[b.keychainPos] || [0, b.depth / 2 + 2.5];
+    s += `module keychain_ring() {
+  linear_extrude(height = body_thickness)
+    difference() {
+      translate([${f(ring[0])}, ${f(ring[1])}]) circle(r = 5.5);
+      translate([${f(ring[0])}, ${f(ring[1])}]) circle(r = 2.4);
+    }
+}
+`;
+  }
+  grid.palette.forEach((hex, ci) => {
+    s += `\nmodule color_${ci + 1}() { // ${hex}\n`;
+    for (const r of runs.filter((r) => r.color === ci)) {
+      const x = -b.width / 2 + r.x * cell;
+      const y = b.depth / 2 - (r.y + 1) * cellD;
+      s += `  translate([${f(x)}, ${f(y)}, body_thickness]) cube([${f(r.len * cell)}, ${f(cellD)}, art_height]);\n`;
+    }
+    s += `}\n`;
+  });
+  s += `\ncolor("${b.color}") { body();${b.keychain ? " keychain_ring();" : ""} }\n`;
+  grid.palette.forEach((hex, ci) => { s += `color("${hex}") color_${ci + 1}();\n`; });
+  return s;
+}
+function paramsText(state, grid) {
+  const b = state.body;
+  return [
+    `גוף: ${b.width}×${b.depth} מ"מ, עובי ${b.thickness} מ"מ`,
+    `צבע גוף: ${b.color}`,
+    `חור למתג MX: ${b.mx ? "כן" : "לא"}`,
+    `חור למחזיק מפתחות: ${b.keychain ? "כן (" + b.keychainPos + ")" : "לא"}`,
+    `מכסה עם גזע: ${b.cap ? "כן" : "לא"}`,
+    `אלמנטים: ${state.elements.filter((e) => e.visible).map((e) => e.name).join(", ") || "אין"}`,
+    `צבעי ציור: ${grid.palette.join(", ") || "אין"}`,
+  ].join("\n");
+}
+function trianglesToStl(tris) {
+  const buf = new ArrayBuffer(84 + tris.length * 50);
+  const dv = new DataView(buf);
+  dv.setUint32(80, tris.length, true);
+  let off = 84;
+  for (const [a, b, c] of tris) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1; nx /= len; ny /= len; nz /= len;
+    for (const val of [nx, ny, nz, ...a, ...b, ...c]) { dv.setFloat32(off, val, true); off += 4; }
+    dv.setUint16(off, 0, true); off += 2;
+  }
+  return buf;
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     quantize, smoothCells, runsOf, presetGrid, shapePath, shapePoints,
-    snapToFilaments, adjustPixel, PRESETS, SHAPES, FONTS,
-    generateImageScad, generateShapeScad, generateImageStl, paramsText,
+    snapToFilaments, adjustPixel, PRESETS, SHAPES, BODY_SHAPES, FONTS,
+    defaultState, makeElement, elementHeight, elementWidth,
+    serializeState, deserializeState, encodeShare, decodeShare,
+    clipGrid, generateScad, paramsText, trianglesToStl, pointInPolygon,
   };
 }
 
 // ---------- browser UI ----------
 if (typeof document !== "undefined") {
   const $ = (id) => document.getElementById(id);
-  const state = {
-    mode: "image",
-    grid: presetGrid("heart", 24),
-    sourceImage: null, gridW: 24, colorCount: 4,
-    removeBg: true, smooth: false,
-    shape: "circle", text: "ינאי", baseColor: "#2563eb", textColor: "#ffffff", raised: true,
-    widthMm: 48, thickness: 5, pixelHeight: 2,
-    mxSocket: true, keychain: false, bodyColor: "#1f2937", rotate: 0,
-    view3d: true, cap: true, capColor: "#ffb020",
-    brightness: 0, contrast: 0, lockPalette: false, font: "bold",
-    currentPreset: "heart",
-  };
+  const SVGNS = "http://www.w3.org/2000/svg";
+  let state = defaultState();
+  const ui = { view3d: false, zoom: 1, grid: false, snap: true };
+  const imageCache = new Map(); // element id -> HTMLImageElement
+  let grid = { w: 1, h: 1, cells: [-1], palette: [] };
+  let history = [], historyIdx = -1, iconCycle = 0;
+  const ICONS = ["★", "♥", "⚡", "☀", "☾", "✿", "♫", "⚽", "✈", "♞"];
 
-  function rebuildFromImage() {
-    const img = state.sourceImage;
-    if (!img) return;
-    const w = state.gridW;
-    const h = clamp(Math.round(w * img.naturalHeight / img.naturalWidth), 4, 60);
+  // ----- load: share hash > autosave > default -----
+  try {
+    if (location.hash.startsWith("#d=")) {
+      state = decodeShare(location.hash.slice(3));
+    } else {
+      const saved = localStorage.getItem("clicker-generator-v5");
+      if (saved) state = deserializeState(saved);
+    }
+  } catch (e) { /* keep default */ }
+
+  function selected() {
+    return state.elements.find((e) => e.id === state.selectedId) || null;
+  }
+  function status(msg) { $("status").textContent = msg; }
+
+  // ----- history / autosave -----
+  function pushHistory() {
+    const snap = serializeState(state);
+    if (history[historyIdx] === snap) return;
+    history = history.slice(0, historyIdx + 1);
+    history.push(snap);
+    if (history.length > 60) history.shift();
+    historyIdx = history.length - 1;
+    syncHistoryButtons();
+  }
+  function syncHistoryButtons() {
+    $("undoBtn").disabled = historyIdx <= 0;
+    $("redoBtn").disabled = historyIdx >= history.length - 1;
+  }
+  function commit() {
+    state.customized = true;
+    pushHistory();
+    try { localStorage.setItem("clicker-generator-v5", serializeState(state)); }
+    catch (e) { /* quota: image too big, skip autosave */ }
+    render();
+  }
+  function restore(snap) {
+    state = deserializeState(snap);
+    imageCache.clear();
+    render();
+  }
+  $("undoBtn").addEventListener("click", () => {
+    if (historyIdx > 0) { historyIdx--; restore(history[historyIdx]); syncHistoryButtons(); }
+  });
+  $("redoBtn").addEventListener("click", () => {
+    if (historyIdx < history.length - 1) { historyIdx++; restore(history[historyIdx]); syncHistoryButtons(); }
+  });
+
+  // ----- rasterize elements to a color grid -----
+  function imageFor(el) {
+    if (!el.src) return null;
+    let img = imageCache.get(el.id);
+    if (!img) {
+      img = new Image();
+      img.onload = () => render();
+      img.src = el.src;
+      imageCache.set(el.id, img);
+    }
+    return img.complete && img.naturalWidth ? img : null;
+  }
+  function drawElementCanvas(ctx, el, cell) {
+    const wPx = elementWidth(el) / cell, hPx = elementHeight(el) / cell;
+    ctx.save();
+    ctx.translate(el.x / cell, -el.y / cell);
+    ctx.rotate(-el.rotation * Math.PI / 180);
+    ctx.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
+    if (el.type === "image") {
+      const img = imageFor(el);
+      if (img) {
+        // remove near-white background of the uploaded image/logo
+        const tol = state.art.bgTolerance;
+        if (tol > 0) {
+          const off = document.createElement("canvas");
+          off.width = Math.max(2, Math.round(wPx * 2));
+          off.height = Math.max(2, Math.round(hPx * 2));
+          const octx = off.getContext("2d", { willReadFrequently: true });
+          if (octx) {
+            octx.drawImage(img, 0, 0, off.width, off.height);
+            try {
+              const d = octx.getImageData(0, 0, off.width, off.height);
+              const thr = 255 - tol;
+              for (let i = 0; i < d.data.length; i += 4) {
+                const r = d.data[i], g = d.data[i + 1], b = d.data[i + 2];
+                if (r > thr && g > thr && b > thr) d.data[i + 3] = 0;
+              }
+              octx.putImageData(d, 0, 0);
+              ctx.drawImage(off, -wPx / 2, -hPx / 2, wPx, hPx);
+            } catch (e) { ctx.drawImage(img, -wPx / 2, -hPx / 2, wPx, hPx); }
+          } else ctx.drawImage(img, -wPx / 2, -hPx / 2, wPx, hPx);
+        } else ctx.drawImage(img, -wPx / 2, -hPx / 2, wPx, hPx);
+      }
+    } else if (el.type === "preset") {
+      const p = PRESETS[el.preset] || PRESETS.heart;
+      const cw = wPx / p.rows[0].length, ch = hPx / p.rows.length;
+      p.rows.forEach((row, ry) => {
+        [...row].forEach((ch2, rx) => {
+          if (ch2 === ".") return;
+          ctx.fillStyle = p.palette[Math.min(presetCharIndex(ch2), p.palette.length - 1)];
+          ctx.fillRect(-wPx / 2 + rx * cw, -hPx / 2 + ry * ch, cw + 0.6, ch + 0.6);
+        });
+      });
+    } else if (el.type === "shape") {
+      const pts = shapePoints(el.shape, el.size);
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => {
+        const px = x / cell, py = -y / cell;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fillStyle = el.color;
+      ctx.fill();
+    } else if (el.type === "text") {
+      ctx.fillStyle = el.color;
+      const fontCss = (FONTS[el.font] || FONTS.bold).css;
+      const weight = fontCss.startsWith("bold") ? "bold " : "";
+      const family = fontCss.replace(/^bold\s+/, "");
+      ctx.font = `${weight}${el.size / cell}px ${family}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.direction = "rtl";
+      ctx.fillText(el.text || "", 0, 0);
+    }
+    ctx.restore();
+  }
+  function rasterize() {
+    const b = state.body, a = state.art;
+    const w = a.resolution;
+    const h = clamp(Math.round(w * b.depth / b.width), 8, 120);
+    const cell = b.width / w;
     const cv = document.createElement("canvas");
     cv.width = w; cv.height = h;
-    const ctx = cv.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, w, h);
-    const data = ctx.getImageData(0, 0, w, h).data;
+    let ctx = null;
+    try { ctx = cv.getContext("2d", { willReadFrequently: true }); } catch (e) { ctx = null; }
+    if (!ctx) return { w, h, cells: new Array(w * h).fill(-1), palette: [] };
+    ctx.translate(w / 2, h / 2);
+    for (const el of state.elements) if (el.visible) drawElementCanvas(ctx, el, cell);
+    let data;
+    try { data = ctx.getImageData(0, 0, w, h).data; }
+    catch (e) { return { w, h, cells: new Array(w * h).fill(-1), palette: [] }; }
     const pixels = [];
     for (let i = 0; i < w * h; i++) {
-      const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], a = data[i * 4 + 3];
-      const lightBg = state.removeBg && r > 235 && g > 235 && b > 235;
-      pixels.push(a < 128 || lightBg ? null
-        : adjustPixel(r, g, b, state.brightness, state.contrast));
+      const r = data[i * 4], g = data[i * 4 + 1], bl = data[i * 4 + 2], al = data[i * 4 + 3];
+      pixels.push(al < 128 ? null : adjustPixel(r, g, bl, a.brightness, a.contrast));
     }
-    const q = quantize(pixels, state.colorCount);
-    state.grid = { w, h,
-      palette: state.lockPalette ? snapToFilaments(q.palette) : q.palette,
-      cells: state.smooth ? smoothCells(q.cells, w, h) : q.cells };
+    const q = quantize(pixels, a.maxColors);
+    let palette = a.lock ? snapToFilaments(q.palette) : q.palette;
+    palette = palette.map((hex, i) => a.paletteOverrides[i] || hex);
+    let cells = a.smooth ? smoothCells(q.cells, w, h) : q.cells;
+    return clipGrid({ w, h, cells, palette }, b);
   }
 
-  function applyAdjustToPreset() {
-    const base = (PRESETS[state.currentPreset] || PRESETS.heart).palette;
-    state.grid.palette = base.map((hex) => {
-      const [r, g, b] = hexToRgb(hex);
-      return rgbToHex(...adjustPixel(r, g, b, state.brightness, state.contrast));
-    });
-    if (state.lockPalette) state.grid.palette = snapToFilaments(state.grid.palette);
+  // ----- editor SVG -----
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    return el;
   }
-
-  function renderPalette() {
-    const box = $("palette");
-    box.innerHTML = "";
-    state.grid.palette.forEach((hex, i) => {
-      const wrap = document.createElement("label");
-      wrap.className = "swatch";
-      const input = document.createElement("input");
-      input.type = "color"; input.value = hex;
-      input.addEventListener("input", () => { state.grid.palette[i] = input.value; drawPreview(); });
-      const cap = document.createElement("div");
-      cap.textContent = "צבע " + (i + 1);
-      wrap.append(input, cap);
-      box.append(wrap);
-    });
-  }
-
-  function drawPreview() {
-    const cv = $("previewCanvas");
-    const ctx = cv.getContext("2d");
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    const { w, h, cells, palette } = state.grid;
-    const cellPx = Math.min(560 / w, 400 / h);
-    const bw = w * cellPx, bh = h * cellPx;
-    const ox = (cv.width - bw) / 2, oy = 30;
-    const lift = 26 + state.pixelHeight * 8;
-    const skew = Math.tan(state.rotate * Math.PI / 180) * 0.35;
+  function renderEditor() {
+    const svg = $("editorSvg");
+    const b = state.body;
+    const vw = (b.width + 22) / ui.zoom;
+    const vh = (b.depth + 22) / ui.zoom;
+    svg.setAttribute("viewBox", `${-vw / 2} ${-vh / 2} ${vw} ${vh}`);
+    svg.innerHTML = "";
+    const defs = svgEl("defs");
+    defs.innerHTML = `<filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.8" flood-color="#1c2333" flood-opacity="0.22"/>
+    </filter>`;
+    svg.appendChild(defs);
+    if (ui.grid) {
+      const g = svgEl("g", { stroke: "#d7e0f0", "stroke-width": 0.18 });
+      for (let x = -Math.floor(b.width / 2 / 5) * 5; x <= b.width / 2; x += 5) {
+        g.appendChild(svgEl("line", { x1: x, y1: -b.depth / 2, x2: x, y2: b.depth / 2 }));
+      }
+      for (let y = -Math.floor(b.depth / 2 / 5) * 5; y <= b.depth / 2; y += 5) {
+        g.appendChild(svgEl("line", { x1: -b.width / 2, y1: y, x2: b.width / 2, y2: y }));
+      }
+      svg.appendChild(g);
+    }
+    // keychain ring under body edge
+    if (b.keychain) {
+      const ring = { top: [0, -(b.depth / 2 + 2.5)], bottom: [0, b.depth / 2 + 2.5],
+        right: [b.width / 2 + 2.5, 0], left: [-(b.width / 2 + 2.5), 0] }[b.keychainPos];
+      svg.appendChild(svgEl("circle", {
+        cx: ring[0], cy: ring[1], r: 5.5, fill: b.color,
+        stroke: "#c3cfe6", "stroke-width": 0.5, filter: "url(#softShadow)",
+      }));
+      svg.appendChild(svgEl("circle", {
+        cx: ring[0], cy: ring[1], r: 2.4, fill: "#eef2fa",
+        stroke: "#c3cfe6", "stroke-width": 0.4,
+      }));
+    }
     // body
-    ctx.fillStyle = shade(state.bodyColor, 0.7);
-    ctx.beginPath();
-    ctx.moveTo(ox + skew * lift, oy + bh);
-    ctx.lineTo(ox + bw + skew * lift, oy + bh);
-    ctx.lineTo(ox + bw, oy + bh + lift);
-    ctx.lineTo(ox, oy + bh + lift);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = state.bodyColor;
-    ctx.fillRect(ox, oy + bh - 6, bw, 8);
-    // pixels, bottom rows first so upper rows overlap correctly
-    for (let y = h - 1; y >= 0; y--) for (let x = 0; x < w; x++) {
-      const c = cells[y * w + x];
-      if (c < 0) continue;
-      const px = ox + x * cellPx + skew * (bh - y * cellPx) * 0.15;
-      const py = oy + y * cellPx;
-      ctx.fillStyle = shade(palette[c], 0.65);
-      ctx.fillRect(px, py + cellPx - 4, cellPx, 6);
-      ctx.fillStyle = palette[c];
-      ctx.fillRect(px, py, cellPx - 0.5, cellPx - 0.5);
+    svg.appendChild(svgEl("path", {
+      d: shapePath(b.shape, b.width, b.depth),
+      fill: b.color, stroke: "#c3cfe6", "stroke-width": 0.6,
+      filter: "url(#softShadow)",
+    }));
+    // elements
+    for (const el of state.elements) {
+      if (!el.visible) continue;
+      const g = svgEl("g", {
+        transform: `translate(${el.x} ${-el.y}) rotate(${-el.rotation}) scale(${el.flipX ? -1 : 1} ${el.flipY ? -1 : 1})`,
+        "data-el-id": el.id, class: "draggable",
+      });
+      const wMm = elementWidth(el), hMm = elementHeight(el);
+      if (el.type === "image" && el.src) {
+        g.appendChild(svgEl("image", {
+          href: el.src, x: -wMm / 2, y: -hMm / 2, width: wMm, height: hMm,
+          preserveAspectRatio: "xMidYMid meet",
+        }));
+      } else if (el.type === "preset") {
+        const p = PRESETS[el.preset] || PRESETS.heart;
+        const cw = wMm / p.rows[0].length, ch = hMm / p.rows.length;
+        p.rows.forEach((row, ry) => {
+          [...row].forEach((ch2, rx) => {
+            if (ch2 === ".") return;
+            g.appendChild(svgEl("rect", {
+              x: -wMm / 2 + rx * cw, y: -hMm / 2 + ry * ch,
+              width: cw + 0.15, height: ch + 0.15, rx: Math.min(cw, ch) * 0.25,
+              fill: p.palette[Math.min(presetCharIndex(ch2), p.palette.length - 1)],
+            }));
+          });
+        });
+      } else if (el.type === "shape") {
+        g.appendChild(svgEl("path", { d: shapePath(el.shape, el.size), fill: el.color }));
+      } else if (el.type === "text") {
+        const t = svgEl("text", {
+          x: 0, y: 0, "text-anchor": "middle", "dominant-baseline": "middle",
+          fill: el.color, "font-size": el.size, direction: "rtl",
+          "unicode-bidi": "plaintext",
+        });
+        t.style.fontFamily = (FONTS[el.font] || FONTS.bold).css;
+        t.textContent = el.text;
+        g.appendChild(t);
+      }
+      svg.appendChild(g);
     }
-    if (state.mxSocket) {
-      ctx.strokeStyle = "rgba(255,255,255,.55)";
-      ctx.setLineDash([5, 4]);
-      const s = bw * 14 / state.widthMm;
-      ctx.strokeRect(cv.width / 2 - s / 2, oy + bh / 2 - s / 2, s, s);
-      ctx.setLineDash([]);
+    // MX socket marker
+    if (b.mx) {
+      svg.appendChild(svgEl("rect", {
+        x: -7, y: -7, width: 14, height: 14, rx: 1.5,
+        fill: "rgba(28,35,51,.10)", stroke: "#94a3c0",
+        "stroke-width": 0.45, "stroke-dasharray": "1.6 1.2",
+        "pointer-events": "none",
+      }));
     }
-    $("sizeLabel").textContent =
-      state.widthMm + ' מ"מ × ' + Math.round(state.widthMm * h / w) + ' מ"מ · ' +
-      palette.length + " צבעים";
+    // selection box + handles
+    const sel = selected();
+    if (sel && sel.visible && !ui.view3d) {
+      const wMm = elementWidth(sel), hMm = elementHeight(sel);
+      const g = svgEl("g", {
+        transform: `translate(${sel.x} ${-sel.y}) rotate(${-sel.rotation})`,
+        "pointer-events": "none",
+      });
+      g.appendChild(svgEl("rect", {
+        x: -wMm / 2 - 1.5, y: -hMm / 2 - 1.5, width: wMm + 3, height: hMm + 3,
+        fill: "none", stroke: "#ff8a00", "stroke-width": 0.55,
+        "stroke-dasharray": "2.2 1.4", rx: 1.5,
+      }));
+      const scaleH = svgEl("circle", {
+        cx: wMm / 2 + 1.5, cy: hMm / 2 + 1.5, r: 2.1,
+        fill: "#fff", stroke: "#ff8a00", "stroke-width": 0.7,
+        "data-handle": "scale", "pointer-events": "all", class: "draggable",
+      });
+      const rotH = svgEl("circle", {
+        cx: 0, cy: -hMm / 2 - 6, r: 2.1,
+        fill: "#fff", stroke: "#2563eb", "stroke-width": 0.7,
+        "data-handle": "rotate", "pointer-events": "all", class: "draggable",
+      });
+      g.appendChild(svgEl("line", {
+        x1: 0, y1: -hMm / 2 - 1.5, x2: 0, y2: -hMm / 2 - 6,
+        stroke: "#2563eb", "stroke-width": 0.4,
+      }));
+      g.append(scaleH, rotH);
+      svg.appendChild(g);
+    }
   }
 
-  function drawShape() {
-    const px = 200;
-    $("shapePath").setAttribute("d", shapePath(state.shape, px));
-    $("shapePath").setAttribute("fill", state.baseColor);
-    const t = $("previewText");
-    t.textContent = state.text;
-    t.setAttribute("fill", state.textColor);
-    t.style.font = (FONTS[state.font] || FONTS.bold).css;
-    t.setAttribute("font-size", Math.max(16, Math.min(px * 0.28, (px * 1.1) / Math.max(1, state.text.length))));
-    t.style.opacity = state.raised ? "1" : "0.55";
-    const grp = $("shapeGroup");
-    if (grp) grp.setAttribute("transform", "rotate(" + state.rotate + ")");
-    t.setAttribute("direction", "rtl");
-    $("holeCircle").style.display = state.keychain ? "" : "none";
-    $("holeCircle").setAttribute("cy", -px * 0.39);
-    $("sizeLabel").textContent = state.widthMm + ' מ"מ';
-    document.querySelectorAll("[data-shape]").forEach((b) =>
-      b.classList.toggle("active", b.dataset.shape === state.shape));
-    document.querySelectorAll("[data-raised]").forEach((b) =>
-      b.classList.toggle("active", (b.dataset.raised === "1") === state.raised));
-  }
-
+  // ----- 3D -----
   function modelOptions(layout) {
-    return Object.assign({}, state, {
-      capLayout: layout,
-      shapePoints: shapePoints(state.shape, state.widthMm),
-    });
+    const b = state.body;
+    return {
+      mode: "image", grid,
+      widthMm: b.width, depthMm: b.depth, thickness: b.thickness,
+      pixelHeight: b.artHeight, mxSocket: b.mx, keychain: b.keychain,
+      keychainPos: b.keychainPos, bodyColor: b.color,
+      cap: b.cap, capColor: b.capColor, capLayout: layout,
+      bodyShapePoints: b.shape === "rounded" ? null : shapePoints(b.shape, b.width, b.depth),
+    };
   }
   function draw3d() {
     const canvas = $("preview3d");
@@ -566,226 +760,555 @@ if (typeof document !== "undefined") {
     try { ok = !!(window.Preview3D && window.MeshEngine && Preview3D.init(canvas)); }
     catch (e) { ok = false; }
     if (!ok) {
-      state.view3d = false;
-      canvas.hidden = true;
-      $("previewCanvas").hidden = state.mode !== "image";
-      $("shapeSvg").hidden = state.mode === "image";
-      $("view3dBtn").classList.remove("active");
-      $("view2dBtn").classList.add("active");
+      ui.view3d = false;
+      status("התצוגה התלת־ממדית לא נטענה, מוצגת עריכה דו־ממדית.");
       return false;
     }
-    canvas.hidden = false;
-    $("previewCanvas").hidden = true;
-    $("shapeSvg").hidden = true;
     try {
-      Preview3D.setModel(MeshEngine.buildModel(modelOptions("preview")), state.widthMm);
+      Preview3D.setModel(MeshEngine.buildModel(modelOptions("preview")), state.body.width);
     } catch (e) {
-      state.view3d = false;
-      canvas.hidden = true;
-      $("previewCanvas").hidden = state.mode !== "image";
-      $("shapeSvg").hidden = state.mode === "image";
-      $("view3dBtn").classList.remove("active");
-      $("view2dBtn").classList.add("active");
-      $("status").textContent = "התצוגה התלת־ממדית נכשלה, מוצגת דו־ממד.";
+      ui.view3d = false;
+      status("התצוגה התלת־ממדית נכשלה, מוצגת עריכה דו־ממדית.");
       return false;
     }
     return true;
   }
 
-  function render() {
-    const image = state.mode === "image";
-    $("tabImage").classList.toggle("active", image);
-    $("tabShape").classList.toggle("active", !image);
-    $("imageControls").hidden = !image;
-    $("shapeControls").hidden = image;
-    $("view3dBtn").classList.toggle("active", state.view3d);
-    $("view2dBtn").classList.toggle("active", !state.view3d);
-    $("previewCanvas").hidden = !image || state.view3d;
-    $("shapeSvg").hidden = image || state.view3d;
-    $("preview3d").hidden = !state.view3d;
-    $("capToggle").classList.toggle("active", state.cap);
-    $("capToggle").textContent = state.cap ? "מכסה + גזע Cherry MX ✓" : "מכסה + גזע Cherry MX";
-    $("lockToggle").classList.toggle("active", state.lockPalette);
-    $("lockToggle").textContent = state.lockPalette ? "נעול לצבעי פילמנט ✓" : "נעל לצבעי פילמנט";
-    $("brightLabel").textContent = state.brightness;
-    $("contrastLabel").textContent = state.contrast;
-    $("mxToggle").classList.toggle("active", state.mxSocket);
-    $("mxToggle").textContent = state.mxSocket ? "חור למתג Cherry MX ✓" : "חור למתג Cherry MX";
-    $("holeToggle").classList.toggle("active", state.keychain);
-    $("holeToggle").textContent = state.keychain ? "חור למחזיק מפתחות ✓" : "חור למחזיק מפתחות";
-    $("bgToggle").classList.toggle("active", state.removeBg);
-    $("bgToggle").textContent = state.removeBg ? "הסר רקע בהיר ✓" : "הסר רקע בהיר";
-    $("smoothToggle").classList.toggle("active", state.smooth);
-    $("gridLabel").textContent = state.gridW;
-    $("colorCountLabel").textContent = state.colorCount;
-    $("widthLabel").textContent = state.widthMm;
-    $("thickLabel").textContent = state.thickness;
-    $("pixelHeightLabel").textContent = state.pixelHeight;
-    if (image) renderPalette();
-    if (state.view3d) {
-      if (image) drawPreview(); else drawShape();
-      draw3d();
-    } else if (image) drawPreview(); else drawShape();
+  // ----- palette + layers -----
+  function renderPalette() {
+    const box = $("palette");
+    box.innerHTML = "";
+    grid.palette.forEach((hex, i) => {
+      const wrap = document.createElement("label");
+      wrap.className = "swatch";
+      const input = document.createElement("input");
+      input.type = "color"; input.value = hex;
+      input.addEventListener("input", () => {
+        state.art.paletteOverrides[i] = input.value;
+        render();
+      });
+      input.addEventListener("change", () => commit());
+      const cap = document.createElement("div");
+      cap.textContent = "צבע " + (i + 1);
+      wrap.append(input, cap);
+      box.append(wrap);
+    });
+  }
+  function renderLayers() {
+    const list = $("layersList");
+    list.innerHTML = "";
+    [...state.elements].reverse().forEach((el) => {
+      const row = document.createElement("div");
+      row.className = "layer" + (el.id === state.selectedId ? " selected" : "");
+      const name = document.createElement("span");
+      name.className = "lname";
+      name.textContent = el.name;
+      row.appendChild(name);
+      const mk = (label, title, fn) => {
+        const btn = document.createElement("button");
+        btn.textContent = label; btn.title = title;
+        btn.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
+        row.appendChild(btn);
+      };
+      mk(el.visible ? "👁️" : "🚫", "הצג/הסתר", () => { el.visible = !el.visible; commit(); });
+      mk("⬆️", "שכבה למעלה", () => moveLayer(el, 1));
+      mk("⬇️", "שכבה למטה", () => moveLayer(el, -1));
+      mk("📄", "שכפל", () => duplicateElement(el));
+      mk("🗑️", "מחק", () => deleteElement(el));
+      row.addEventListener("click", () => { state.selectedId = el.id; render(); });
+      list.appendChild(row);
+    });
+    if (!state.elements.length) {
+      list.innerHTML = "<p class='note'>אין אלמנטים. הוסיפו תמונה, טקסט או צורה.</p>";
+    }
+  }
+  function moveLayer(el, dir) {
+    const i = state.elements.indexOf(el);
+    const j = i + dir;
+    if (j < 0 || j >= state.elements.length) return;
+    [state.elements[i], state.elements[j]] = [state.elements[j], state.elements[i]];
+    commit();
+  }
+  function duplicateElement(el) {
+    const copy = makeElement(el.type, JSON.parse(JSON.stringify(el)));
+    copy.id = uid();
+    copy.name = el.name + " (עותק)";
+    copy.x += 3; copy.y -= 3;
+    state.elements.push(copy);
+    state.selectedId = copy.id;
+    commit();
+  }
+  function deleteElement(el) {
+    state.elements = state.elements.filter((e) => e.id !== el.id);
+    if (state.selectedId === el.id) {
+      state.selectedId = state.elements.length
+        ? state.elements[state.elements.length - 1].id : null;
+    }
+    commit();
+  }
+  function addElement(el) {
+    state.elements.push(el);
+    state.selectedId = el.id;
+    commit();
+    return el;
   }
 
+  // ----- sync controls -----
+  function syncControls() {
+    const b = state.body, a = state.art;
+    $("gridRange").value = a.resolution;
+    $("gridLabel").textContent = a.resolution;
+    $("colorCountRange").value = a.maxColors;
+    $("colorCountLabel").textContent = a.maxColors;
+    $("brightRange").value = a.brightness;
+    $("brightLabel").textContent = a.brightness;
+    $("contrastRange").value = a.contrast;
+    $("contrastLabel").textContent = a.contrast;
+    $("bgTolRange").value = a.bgTolerance;
+    $("bgTolLabel").textContent = a.bgTolerance;
+    $("smoothToggle").classList.toggle("active", a.smooth);
+    $("smoothToggle").textContent = a.smooth ? "החלק פיקסלים בודדים ✓" : "החלק פיקסלים בודדים";
+    $("lockToggle").classList.toggle("active", a.lock);
+    $("lockToggle").textContent = a.lock ? "נעול לצבעי פילמנט ✓" : "נעל לצבעי פילמנט";
+    $("sizeRange").value = b.width;
+    $("widthLabel").textContent = b.width;
+    $("depthRange").value = b.depth;
+    $("depthLabel").textContent = b.depth;
+    $("thickRange").value = b.thickness;
+    $("thickLabel").textContent = b.thickness;
+    $("pixelHeightRange").value = b.artHeight;
+    $("pixelHeightLabel").textContent = b.artHeight;
+    $("bodyColor").value = b.color;
+    $("mxToggle").classList.toggle("active", b.mx);
+    $("mxToggle").textContent = b.mx ? "חור למתג Cherry MX ✓" : "חור למתג Cherry MX";
+    $("holeToggle").classList.toggle("active", b.keychain);
+    $("holeToggle").textContent = b.keychain ? "חור למחזיק מפתחות ✓" : "חור למחזיק מפתחות";
+    $("holePos").value = b.keychainPos;
+    $("holePosWrap").style.opacity = b.keychain ? "1" : ".45";
+    $("capToggle").classList.toggle("active", b.cap);
+    $("capToggle").textContent = b.cap ? "מכסה + גזע Cherry MX ✓" : "מכסה + גזע Cherry MX";
+    $("capColor").value = b.capColor;
+    document.querySelectorAll("[data-body-shape]").forEach((btn) =>
+      btn.classList.toggle("active", btn.dataset.bodyShape === b.shape));
+    $("view2dBtn").classList.toggle("active", !ui.view3d);
+    $("view3dBtn").classList.toggle("active", ui.view3d);
+    $("gridToggle").classList.toggle("active", ui.grid);
+    $("snapToggle").classList.toggle("active", ui.snap);
+    $("zoomLabel").textContent = Math.round(ui.zoom * 100) + "%";
+    $("sizeLabel").textContent =
+      `${b.width}×${b.depth} מ"מ · ${grid.palette.length} צבעים · ${state.elements.filter((e) => e.visible).length} אלמנטים`;
+    // selected element props
+    const sel = selected();
+    $("noSelectionNote").hidden = !!sel;
+    $("elementProps").hidden = !sel;
+    if (sel) {
+      $("elTextWrap").style.display = sel.type === "text" ? "" : "none";
+      $("elFontWrap").style.display = sel.type === "text" ? "" : "none";
+      $("elShapeWrap").style.display = sel.type === "shape" ? "" : "none";
+      $("elColorWrap").style.display =
+        (sel.type === "text" || sel.type === "shape") ? "" : "none";
+      if (document.activeElement !== $("elText")) $("elText").value = sel.text || "";
+      $("elFont").value = sel.font;
+      $("elShape").value = sel.shape;
+      $("elColor").value = sel.color;
+      $("elSize").value = sel.size;
+      $("elSizeLabel").textContent = Math.round(sel.size);
+      $("elRot").value = sel.rotation;
+      $("elRotLabel").textContent = Math.round(sel.rotation);
+      if (document.activeElement !== $("elX")) $("elX").value = Math.round(sel.x);
+      if (document.activeElement !== $("elY")) $("elY").value = Math.round(sel.y);
+    }
+  }
+
+  function render() {
+    grid = rasterize();
+    $("editorSvg").hidden = ui.view3d;
+    $("preview3d").hidden = !ui.view3d;
+    if (ui.view3d) {
+      if (!draw3d()) {
+        $("editorSvg").hidden = false;
+        $("preview3d").hidden = true;
+        renderEditor();
+      }
+    } else renderEditor();
+    renderPalette();
+    renderLayers();
+    syncControls();
+  }
+
+  // ----- build dynamic buttons -----
+  const presetRow = $("presetRow");
+  for (const [name, p] of Object.entries(PRESETS)) {
+    const btn = document.createElement("button");
+    btn.textContent = p.label;
+    btn.dataset.preset = name;
+    btn.addEventListener("click", () => {
+      const el = makeElement("preset", {
+        name: p.label.replace(/^\S+\s/, ""), preset: name,
+        size: Math.min(state.body.width, state.body.depth) * 0.72, y: 2,
+      });
+      state.elements = [el];
+      state.selectedId = el.id;
+      state.art.paletteOverrides = [];
+      commit();
+      status("העיצוב המוכן נטען ✓ אפשר להזיז אותו ולשנות גודל.");
+    });
+    presetRow.appendChild(btn);
+  }
+  const bodyShapeRow = $("bodyShapeRow");
+  for (const [shape, label] of BODY_SHAPES) {
+    const btn = document.createElement("button");
+    btn.textContent = label;
+    btn.dataset.bodyShape = shape;
+    btn.addEventListener("click", () => { state.body.shape = shape; commit(); });
+    bodyShapeRow.appendChild(btn);
+  }
+  const elShapeSel = $("elShape");
+  for (const [shape, label] of BODY_SHAPES.filter(([s]) => s !== "rounded")) {
+    const opt = document.createElement("option");
+    opt.value = shape; opt.textContent = label;
+    elShapeSel.appendChild(opt);
+  }
+
+  // ----- add elements -----
+  function addImageFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const el = makeElement("image", {
+          name: file.name.replace(/\.[^.]+$/, "").slice(0, 18) || "תמונה",
+          src: reader.result,
+          aspect: img.naturalWidth / Math.max(1, img.naturalHeight),
+          size: Math.min(state.body.width, state.body.depth) * 0.78, y: 2,
+        });
+        imageCache.set(el.id, img);
+        if (!state.customized) {
+          state.elements = [el];
+          state.selectedId = el.id;
+          state.art.paletteOverrides = [];
+          commit();
+        } else addElement(el);
+        status("התמונה נוספה ✓ גררו אותה למיקום הרצוי.");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  $("imageInput").addEventListener("change", (e) => {
+    addImageFile(e.target.files[0]);
+    e.target.value = "";
+  });
+  const stage = $("stage");
+  stage.addEventListener("dragover", (e) => e.preventDefault());
+  stage.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file && file.type.startsWith("image/")) addImageFile(file);
+  });
+  $("addTextBtn").addEventListener("click", () => {
+    addElement(makeElement("text", {
+      name: "טקסט", text: "השם שלי", color: "#2563eb", size: 11, y: -12,
+    }));
+  });
+  $("addShapeBtn").addEventListener("click", () => {
+    addElement(makeElement("shape", {
+      name: "צורה", shape: "star", color: "#ffb020", size: 20, y: 4,
+    }));
+  });
+  $("addIconBtn").addEventListener("click", () => {
+    const glyph = ICONS[iconCycle++ % ICONS.length];
+    addElement(makeElement("text", {
+      name: "אייקון " + glyph, text: glyph, color: "#8b5cf6", size: 16, y: 4,
+    }));
+  });
+
+  // ----- element property controls -----
+  const selProp = (fn, commitAfter) => (e) => {
+    const sel = selected();
+    if (!sel) return;
+    fn(sel, e);
+    if (commitAfter) commit(); else render();
+  };
+  $("elText").addEventListener("input", selProp((sel, e) => {
+    sel.text = e.target.value;
+    sel.name = "טקסט: " + (e.target.value || "").slice(0, 12);
+  }));
+  $("elText").addEventListener("change", () => commit());
+  $("elFont").addEventListener("change", selProp((sel, e) => { sel.font = e.target.value; }, true));
+  $("elShape").addEventListener("change", selProp((sel, e) => { sel.shape = e.target.value; }, true));
+  $("elColor").addEventListener("input", selProp((sel, e) => { sel.color = e.target.value; }));
+  $("elColor").addEventListener("change", () => commit());
+  $("elSize").addEventListener("input", selProp((sel, e) => { sel.size = Number(e.target.value); }));
+  $("elSize").addEventListener("change", () => commit());
+  $("elRot").addEventListener("input", selProp((sel, e) => { sel.rotation = Number(e.target.value); }));
+  $("elRot").addEventListener("change", () => commit());
+  $("elX").addEventListener("change", selProp((sel, e) => { sel.x = Number(e.target.value) || 0; }, true));
+  $("elY").addEventListener("change", selProp((sel, e) => { sel.y = Number(e.target.value) || 0; }, true));
+  $("elCenterBtn").addEventListener("click", selProp((sel) => { sel.x = 0; sel.y = 0; }, true));
+  $("elFlipXBtn").addEventListener("click", selProp((sel) => { sel.flipX = !sel.flipX; }, true));
+  $("elFlipYBtn").addEventListener("click", selProp((sel) => { sel.flipY = !sel.flipY; }, true));
+  $("elDupBtn").addEventListener("click", () => { const s = selected(); if (s) duplicateElement(s); });
+  $("elDelBtn").addEventListener("click", () => { const s = selected(); if (s) deleteElement(s); });
+
+  // ----- art / body controls -----
+  const bindRange = (id, fn) => {
+    $(id).addEventListener("input", (e) => { fn(Number(e.target.value)); render(); });
+    $(id).addEventListener("change", () => commit());
+  };
+  bindRange("gridRange", (v) => { state.art.resolution = v; });
+  bindRange("colorCountRange", (v) => {
+    state.art.maxColors = v; state.art.paletteOverrides = [];
+  });
+  bindRange("brightRange", (v) => { state.art.brightness = v; });
+  bindRange("contrastRange", (v) => { state.art.contrast = v; });
+  bindRange("bgTolRange", (v) => { state.art.bgTolerance = v; });
+  bindRange("sizeRange", (v) => { state.body.width = v; });
+  bindRange("depthRange", (v) => { state.body.depth = v; });
+  bindRange("thickRange", (v) => { state.body.thickness = v; });
+  bindRange("pixelHeightRange", (v) => { state.body.artHeight = v; });
+  $("smoothToggle").addEventListener("click", () => { state.art.smooth = !state.art.smooth; commit(); });
+  $("lockToggle").addEventListener("click", () => { state.art.lock = !state.art.lock; commit(); });
+  $("mxToggle").addEventListener("click", () => { state.body.mx = !state.body.mx; commit(); });
+  $("holeToggle").addEventListener("click", () => { state.body.keychain = !state.body.keychain; commit(); });
+  $("holePos").addEventListener("change", (e) => { state.body.keychainPos = e.target.value; commit(); });
+  $("capToggle").addEventListener("click", () => { state.body.cap = !state.body.cap; commit(); });
+  $("bodyColor").addEventListener("input", (e) => { state.body.color = e.target.value; render(); });
+  $("bodyColor").addEventListener("change", () => commit());
+  $("capColor").addEventListener("input", (e) => { state.body.capColor = e.target.value; render(); });
+  $("capColor").addEventListener("change", () => commit());
+
+  // ----- view controls -----
+  $("view2dBtn").addEventListener("click", () => { ui.view3d = false; render(); });
+  $("view3dBtn").addEventListener("click", () => { ui.view3d = true; render(); });
+  $("resetViewBtn").addEventListener("click", () => {
+    ui.zoom = 1;
+    render();
+    if (ui.view3d && window.Preview3D) Preview3D.resetView();
+  });
+  $("gridToggle").addEventListener("click", () => { ui.grid = !ui.grid; render(); });
+  $("snapToggle").addEventListener("click", () => { ui.snap = !ui.snap; render(); });
+  $("zoomInBtn").addEventListener("click", () => { ui.zoom = clamp(ui.zoom * 1.25, 0.5, 4); render(); });
+  $("zoomOutBtn").addEventListener("click", () => { ui.zoom = clamp(ui.zoom / 1.25, 0.5, 4); render(); });
+
+  // ----- drag elements in the editor -----
+  const svg = $("editorSvg");
+  let drag = null;
+  function svgPoint(e) {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const scale = Math.min(rect.width / vb.width, rect.height / vb.height) || 1;
+    const ox = rect.left + (rect.width - vb.width * scale) / 2;
+    const oy = rect.top + (rect.height - vb.height * scale) / 2;
+    return {
+      x: vb.x + (e.clientX - ox) / scale,
+      y: vb.y + (e.clientY - oy) / scale,
+    };
+  }
+  svg.addEventListener("pointerdown", (e) => {
+    const handle = e.target.dataset && e.target.dataset.handle;
+    const group = e.target.closest ? e.target.closest("[data-el-id]") : null;
+    const p = svgPoint(e);
+    if (handle && selected()) {
+      const sel = selected();
+      drag = {
+        kind: handle, id: sel.id,
+        startDist: Math.hypot(p.x - sel.x, p.y + sel.y),
+        startSize: sel.size,
+        startAngle: Math.atan2(-(p.y + sel.y), p.x - sel.x) * 180 / Math.PI,
+        startRot: sel.rotation, moved: false,
+      };
+    } else if (group) {
+      const el = state.elements.find((x) => x.id === group.dataset.elId);
+      if (!el) return;
+      state.selectedId = el.id;
+      drag = { kind: "move", id: el.id, dx: p.x - el.x, dy: p.y + el.y, moved: false };
+      render();
+    } else {
+      state.selectedId = null;
+      render();
+      return;
+    }
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const el = state.elements.find((x) => x.id === drag.id);
+    if (!el) return;
+    e.preventDefault();
+    const p = svgPoint(e);
+    if (drag.kind === "move") {
+      let nx = p.x - drag.dx;
+      let ny = -(p.y - drag.dy);
+      if (ui.snap) { nx = Math.round(nx); ny = Math.round(ny); }
+      if (nx !== el.x || ny !== el.y) drag.moved = true;
+      el.x = clamp(nx, -state.body.width, state.body.width);
+      el.y = clamp(ny, -state.body.depth, state.body.depth);
+    } else if (drag.kind === "scale") {
+      const d = Math.hypot(p.x - el.x, p.y + el.y);
+      if (drag.startDist > 0.5) {
+        el.size = clamp(drag.startSize * d / drag.startDist, 5, 90);
+        drag.moved = true;
+      }
+    } else if (drag.kind === "rotate") {
+      const ang = Math.atan2(-(p.y + el.y), p.x - el.x) * 180 / Math.PI;
+      let rot = drag.startRot + (ang - drag.startAngle);
+      if (ui.snap) rot = Math.round(rot / 5) * 5;
+      el.rotation = clamp(((rot + 540) % 360) - 180, -180, 180);
+      drag.moved = true;
+    }
+    render();
+  });
+  const endDrag = () => {
+    if (drag && drag.moved) commit();
+    drag = null;
+  };
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", endDrag);
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const sel = selected();
+    if (sel && !ui.view3d) {
+      sel.size = clamp(sel.size * (e.deltaY > 0 ? 0.94 : 1.06), 5, 90);
+      render();
+      clearTimeout(svg._wheelCommit);
+      svg._wheelCommit = setTimeout(() => commit(), 450);
+    } else {
+      ui.zoom = clamp(ui.zoom * (e.deltaY > 0 ? 0.9 : 1.1), 0.5, 4);
+      render();
+    }
+  }, { passive: false });
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target.tagName || "").toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault(); $("undoBtn").click(); return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+      e.preventDefault(); $("redoBtn").click(); return;
+    }
+    if (tag === "input" || tag === "select" || tag === "textarea") return;
+    const sel = selected();
+    if (!sel) return;
+    const step = e.shiftKey ? 5 : 1;
+    if (e.key === "Delete" || e.key === "Backspace") { deleteElement(sel); }
+    else if (e.key === "ArrowLeft") { sel.x -= step; commit(); }
+    else if (e.key === "ArrowRight") { sel.x += step; commit(); }
+    else if (e.key === "ArrowUp") { sel.y += step; commit(); }
+    else if (e.key === "ArrowDown") { sel.y -= step; commit(); }
+    else return;
+    e.preventDefault();
+  });
+
+  // ----- save / load / share -----
   function download(name, blob) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.style.display = "none";
+    a.href = url; a.download = name; a.style.display = "none";
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
   }
   function safeDownload(label, fn) {
     try { fn(); }
-    catch (e) {
-      $("status").textContent = "ההורדה של " + label + " נכשלה: " + (e && e.message ? e.message : e);
+    catch (e) { status("ההורדה של " + label + " נכשלה: " + (e && e.message ? e.message : e)); }
+  }
+  $("saveBtn").addEventListener("click", () => {
+    download("clicker-project.json",
+      new Blob([serializeState(state)], { type: "application/json" }));
+    status("הפרויקט נשמר כקובץ ✓");
+  });
+  $("loadBtn").addEventListener("click", () => $("loadInput").click());
+  $("loadInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    file.text().then((txt) => {
+      try {
+        state = deserializeState(txt);
+        imageCache.clear();
+        commit();
+        status("הפרויקט נטען ✓");
+      } catch (err) { status("לא הצלחתי לפתוח את הקובץ: " + err.message); }
+    });
+  });
+  async function shareLink() {
+    let code;
+    try {
+      code = encodeShare(state);
+      if (code.length > 60000) {
+        const slim = JSON.parse(serializeState(state));
+        slim.elements.forEach((el) => { if (el.src) el.src = null; });
+        code = encodeShare(deserializeState(slim));
+        status("הקישור הועתק, אבל בלי התמונה עצמה כי היא גדולה מדי לקישור.");
+      }
+    } catch (e) { status("יצירת הקישור נכשלה."); return; }
+    const url = location.origin + location.pathname + "#d=" + code;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (!status) return;
+      if (!$("status").textContent.includes("בלי התמונה")) {
+        status("הקישור לעיצוב הועתק ✓ פתחו אותו במחשב לעריכה מלאה.");
+      }
+    } catch (e) {
+      location.hash = "d=" + code;
+      status("הקישור נמצא בשורת הכתובת, אפשר להעתיק אותו.");
     }
   }
+  $("shareBtn").addEventListener("click", shareLink);
+  $("sharePhoneBtn").addEventListener("click", shareLink);
 
-  $("tabImage").addEventListener("click", () => { state.mode = "image"; render(); });
-  $("tabShape").addEventListener("click", () => { state.mode = "shape"; render(); });
-  $("imageInput").addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const img = new Image();
-    img.onload = () => {
-      state.sourceImage = img;
-      rebuildFromImage(); render();
-      $("status").textContent = "התמונה נטענה ✓ אפשר לשחק עם הרזולוציה והצבעים.";
-    };
-    img.src = URL.createObjectURL(file);
-  });
-  document.querySelectorAll("[data-preset]").forEach((b) =>
-    b.addEventListener("click", () => {
-      state.sourceImage = null;
-      state.currentPreset = b.dataset.preset;
-      state.grid = presetGrid(b.dataset.preset, state.gridW);
-      applyAdjustToPreset();
-      render();
-    }));
-  $("gridRange").addEventListener("input", (e) => {
-    state.gridW = Number(e.target.value);
-    if (state.sourceImage) rebuildFromImage();
-    else { state.grid = presetGrid(state.currentPreset, state.gridW); applyAdjustToPreset(); }
-    render();
-  });
-  $("colorCountRange").addEventListener("input", (e) => {
-    state.colorCount = Number(e.target.value);
-    if (state.sourceImage) rebuildFromImage();
-    render();
-  });
-  $("bgToggle").addEventListener("click", () => {
-    state.removeBg = !state.removeBg;
-    if (state.sourceImage) rebuildFromImage();
-    render();
-  });
-  $("smoothToggle").addEventListener("click", () => {
-    state.smooth = !state.smooth;
-    if (state.sourceImage) rebuildFromImage();
-    else if (state.smooth) state.grid.cells = smoothCells(state.grid.cells, state.grid.w, state.grid.h);
-    render();
-  });
-  document.querySelectorAll("[data-shape]").forEach((b) =>
-    b.addEventListener("click", () => { state.shape = b.dataset.shape; render(); }));
-  document.querySelectorAll("[data-raised]").forEach((b) =>
-    b.addEventListener("click", () => { state.raised = b.dataset.raised === "1"; render(); }));
-  $("textInput").addEventListener("input", (e) => { state.text = e.target.value; render(); });
-  $("baseColor").addEventListener("input", (e) => { state.baseColor = e.target.value; render(); });
-  $("textColor").addEventListener("input", (e) => { state.textColor = e.target.value; render(); });
-  $("sizeRange").addEventListener("input", (e) => { state.widthMm = Number(e.target.value); render(); });
-  $("thickRange").addEventListener("input", (e) => { state.thickness = Number(e.target.value); render(); });
-  $("pixelHeightRange").addEventListener("input", (e) => { state.pixelHeight = Number(e.target.value); render(); });
-  $("bodyColor").addEventListener("input", (e) => { state.bodyColor = e.target.value; render(); });
-  $("mxToggle").addEventListener("click", () => { state.mxSocket = !state.mxSocket; render(); });
-  $("holeToggle").addEventListener("click", () => { state.keychain = !state.keychain; render(); });
-
-  $("view3dBtn").addEventListener("click", () => { state.view3d = true; render(); });
-  $("view2dBtn").addEventListener("click", () => { state.view3d = false; render(); });
-  $("resetViewBtn").addEventListener("click", () => {
-    state.rotate = 0;
-    state.view3d = true;
-    render();
-    if (window.Preview3D && state.view3d) Preview3D.resetView();
-  });
-  $("capToggle").addEventListener("click", () => { state.cap = !state.cap; render(); });
-  $("capColor").addEventListener("input", (e) => { state.capColor = e.target.value; render(); });
-  $("brightRange").addEventListener("input", (e) => {
-    state.brightness = Number(e.target.value);
-    if (state.sourceImage) rebuildFromImage(); else applyAdjustToPreset();
-    render();
-  });
-  $("contrastRange").addEventListener("input", (e) => {
-    state.contrast = Number(e.target.value);
-    if (state.sourceImage) rebuildFromImage(); else applyAdjustToPreset();
-    render();
-  });
-  $("lockToggle").addEventListener("click", () => {
-    state.lockPalette = !state.lockPalette;
-    if (state.sourceImage) rebuildFromImage();
-    else if (state.lockPalette) state.grid.palette = snapToFilaments(state.grid.palette);
-    render();
-  });
-  $("fontSelect").addEventListener("change", (e) => { state.font = e.target.value; render(); });
+  // ----- export -----
   $("mfBtn").addEventListener("click", () => safeDownload("3MF", () => {
     const objects = MeshEngine.buildModel(modelOptions("print"));
     const check = MeshEngine.validateMesh(objects);
     const bad = check.filter((r) => r.nan || r.degenerate);
     download("clicker.3mf", new Blob([MeshEngine.generate3mf(objects, "Clicker")],
       { type: "model/3mf" }));
-    $("status").textContent = bad.length
-      ? "קובץ ה־3MF ירד, אבל נמצאה בעיית גאומטריה — בדוק ב־Bambu Studio."
-      : "קובץ ה־3MF הצבעוני ירד ✓ פתח ב־Bambu Studio ושייך פילמנט לכל אובייקט.";
+    status(bad.length
+      ? "קובץ ה־3MF ירד, אבל נמצאה בעיית גאומטריה — בדקו ב־Bambu Studio."
+      : "קובץ ה־3MF הצבעוני ירד ✓ פתחו ב־Bambu Studio ושייכו פילמנט לכל אובייקט.");
   }));
-
   $("scadBtn").addEventListener("click", () => safeDownload("OpenSCAD", () => {
-    let scad = state.mode === "image" ? generateImageScad(state) : generateShapeScad(state);
-    if (state.cap) scad += MeshEngine.capScad(state);
+    let scad = generateScad(state, grid);
+    if (state.body.cap) {
+      scad += MeshEngine.capScad({
+        widthMm: state.body.width, capColor: state.body.capColor,
+      });
+    }
     download("clicker.scad", new Blob([scad], { type: "text/plain;charset=utf-8" }));
-    $("status").textContent = "קובץ ה־OpenSCAD ירד ✓ כל צבע הוא מודול נפרד לשיוך ב־AMS.";
+    status("קובץ ה־OpenSCAD ירד ✓ כל צבע הוא מודול נפרד לשיוך ב־AMS.");
   }));
   $("stlBtn").addEventListener("click", () => safeDownload("STL", () => {
     const objects = MeshEngine.buildModel(modelOptions("print"));
     const tris = objects.flatMap((o) => o.triangles);
     download("clicker.stl", new Blob([trianglesToStl(tris)], { type: "model/stl" }));
-    $("status").textContent = state.mode === "image"
-      ? "קובץ ה־STL ירד ✓ אותו מודל בצבע אחד, כולל מכסה."
-      : "קובץ ה־STL ירד ✓ צורה ומכסה בצבע אחד, בלי הטקסט (הטקסט ב־OpenSCAD).";
+    status("קובץ ה־STL ירד ✓ אותו מודל בצבע אחד, כולל מכסה וטקסט.");
   }));
   $("copyBtn").addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(paramsText(state));
-      $("status").textContent = "ההגדרות הועתקו ✓";
-    } catch { $("status").textContent = paramsText(state); }
+      await navigator.clipboard.writeText(paramsText(state, grid));
+      status("ההגדרות הועתקו ✓");
+    } catch (e) { status(paramsText(state, grid)); }
   });
-
-  for (const id of ["previewCanvas", "shapeSvg"]) {
-    const el = $(id);
-    let dragging = null;
-    el.style.touchAction = "none";
-    el.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      dragging = e.clientX;
-      try { el.setPointerCapture(e.pointerId); } catch (_) {}
-    });
-    el.addEventListener("pointermove", (e) => {
-      if (dragging === null) return;
-      e.preventDefault();
-      state.rotate = clamp(state.rotate + (e.clientX - dragging) * 0.4, -45, 45);
-      dragging = e.clientX;
-      if (state.mode === "image") drawPreview(); else drawShape();
-    });
-    const endDrag = () => { dragging = null; };
-    el.addEventListener("pointerup", endDrag);
-    el.addEventListener("pointercancel", endDrag);
-  }
+  $("exportTopBtn").addEventListener("click", () => {
+    $("exportCard").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
 
   window.addEventListener("error", (e) => {
-    const st = $("status");
-    if (st && !st.textContent) st.textContent = "שגיאה: " + (e.message || "לא ידועה");
+    if (!$("status").textContent) status("שגיאה: " + (e.message || "לא ידועה"));
   });
 
+  // exposed for tests / debugging
+  window.ClickerApp = {
+    getState: () => state,
+    getGrid: () => grid,
+    addElement, deleteElement, duplicateElement,
+    render, commit,
+  };
+
+  pushHistory();
   render();
 }

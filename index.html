@@ -4,154 +4,220 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל קליקרים</title>
-<meta name="description" content="הופכים תמונה או שם לקליקר צבעוני להדפסה בתלת־ממד">
-<link rel="stylesheet" href="style.css?v=4">
+<meta name="description" content="מעצבים קליקר צבעוני מתמונה, לוגו, טקסט וצורות, ומורידים קובץ להדפסה בתלת־ממד">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-<header>
-  <h1>🖱️ מחולל קליקרים</h1>
-  <p>מעלים תמונה או כותבים שם, בוחרים צבעים וגודל, ומורידים קובץ להדפסה</p>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🖱️</span>
+    <div>
+      <h1>מחולל קליקרים</h1>
+      <p>מעצבים, מזיזים, מדפיסים</p>
+    </div>
+  </div>
+  <nav class="toolbar desktop-only" aria-label="כלים">
+    <button id="undoBtn" title="בטל (Ctrl+Z)">↩️ בטל</button>
+    <button id="redoBtn" title="בצע שוב (Ctrl+Y)">↪️ שוב</button>
+    <button id="saveBtn">💾 שמור פרויקט</button>
+    <button id="loadBtn">📂 פתח פרויקט</button>
+    <input id="loadInput" type="file" accept=".json,application/json" hidden>
+    <button id="shareBtn">🔗 קישור לעיצוב</button>
+    <button id="exportTopBtn" class="primary">⬇️ הורד להדפסה</button>
+  </nav>
 </header>
 
-<nav class="tabs" aria-label="מצב עיצוב">
-  <button id="tabImage" class="tab active">🖼️ מתמונה</button>
-  <button id="tabShape" class="tab">✏️ מצורה וטקסט</button>
-</nav>
+<p class="phone-note phone-only">📱 גרסת טלפון מקוצרת: מעלים תמונה ורואים איך זה ייראה.<br>לעריכה מלאה והדפסה פתחו במחשב.</p>
 
-<main>
-  <section class="preview" aria-label="תצוגה מקדימה">
-    <canvas id="preview3d" width="640" height="440"></canvas>
-    <canvas id="previewCanvas" width="640" height="520" hidden></canvas>
-    <svg id="shapeSvg" viewBox="-160 -160 320 320" role="img" aria-label="תצוגת הקליקר" hidden>
-      <g id="shapeGroup"><path id="shapePath" stroke="rgba(0,0,0,.25)" stroke-width="2"></path>
-      <circle id="holeCircle" cx="0" cy="-60" r="9" fill="#141824" stroke="rgba(255,255,255,.4)" stroke-width="2"></circle>
-      <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,.18)"></circle>
-      <text id="previewText" x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-weight="bold" direction="rtl" unicode-bidi="plaintext"></text></g>
-    </svg>
-    <div class="row center">
-      <button id="view3dBtn" class="active">🧊 תלת־ממד</button>
-      <button id="view2dBtn">🖼️ דו־ממד</button>
-      <button id="resetViewBtn">🎯 אפס מבט</button>
-    </div>
-    <p class="note">גוררים לסיבוב, צובטים או גוללים לזום, שתי אצבעות להזזה.</p>
-    <div id="sizeLabel" class="size-label">48 מ"מ</div>
-  </section>
+<main class="layout">
+  <!-- controls -->
+  <aside class="panel controls-panel" aria-label="הגדרות">
+    <section class="card phone-keep">
+      <h2>🎨 העיצוב שלך</h2>
+      <label class="upload">📷 העלה תמונה או לוגו
+        <input id="imageInput" type="file" accept="image/*" hidden>
+      </label>
+      <p class="note desktop-only">אפשר גם לגרור תמונה לתוך התצוגה.</p>
+      <h3>עיצובים מוכנים</h3>
+      <div class="row" id="presetRow"></div>
+      <div class="row desktop-only">
+        <button id="addTextBtn">🔤 הוסף טקסט</button>
+        <button id="addShapeBtn">⭐ הוסף צורה</button>
+        <button id="addIconBtn">💡 הוסף אייקון</button>
+      </div>
+    </section>
 
-  <section class="controls" id="imageControls">
-    <h2>1. תמונה</h2>
-    <label class="upload">📷 העלה תמונה
-      <input id="imageInput" type="file" accept="image/*" hidden>
-    </label>
-    <div class="row">
-      <button data-preset="heart">❤️ לב</button>
-      <button data-preset="smiley">😀 סמיילי</button>
-      <button data-preset="star">⭐ כוכב</button>
-      <button data-preset="bolt">⚡ ברק</button>
-      <button data-preset="crown">👑 כתר</button>
-      <button data-preset="mushroom">🍄 פטרייה</button>
-      <button data-preset="rocket">🚀 רקטה</button>
-      <button data-preset="cat">🐱 חתול</button>
-      <button data-preset="flower">🌸 פרח</button>
-      <button data-preset="ghost">👻 רוח</button>
-      <button data-preset="dice">🎲 קובייה</button>
-      <button data-preset="note">🎵 תו</button>
-    </div>
+    <section class="card desktop-only" id="elementCard">
+      <h2>✏️ האלמנט הנבחר</h2>
+      <p class="note" id="noSelectionNote">לחצו על אלמנט בתצוגה כדי להזיז, להגדיל ולסובב אותו. אפשר גם לגרור אותו ישירות.</p>
+      <div id="elementProps" hidden>
+        <label id="elTextWrap">טקסט
+          <input id="elText" type="text" maxlength="24">
+        </label>
+        <label id="elFontWrap">גופן
+          <select id="elFont">
+            <option value="bold">עבה רגיל</option>
+            <option value="rounded">מעוגל</option>
+            <option value="serif">קלאסי</option>
+            <option value="mono">מכונת כתיבה</option>
+            <option value="hand">כתב יד</option>
+          </select>
+        </label>
+        <label id="elShapeWrap">צורה
+          <select id="elShape"></select>
+        </label>
+        <label id="elColorWrap">צבע <input id="elColor" type="color" value="#e63946"></label>
+        <label>גודל: <span id="elSizeLabel"></span> מ"מ
+          <input id="elSize" type="range" min="6" max="80" step="1">
+        </label>
+        <label>סיבוב: <span id="elRotLabel"></span>°
+          <input id="elRot" type="range" min="-180" max="180" step="1">
+        </label>
+        <div class="grid2">
+          <label>מיקום X <input id="elX" type="number" step="1"></label>
+          <label>מיקום Y <input id="elY" type="number" step="1"></label>
+        </div>
+        <div class="row">
+          <button id="elCenterBtn">🎯 למרכז</button>
+          <button id="elFlipXBtn">↔️ הפוך אופקי</button>
+          <button id="elFlipYBtn">↕️ הפוך אנכי</button>
+          <button id="elDupBtn">📄 שכפל</button>
+          <button id="elDelBtn" class="danger">🗑️ מחק</button>
+        </div>
+      </div>
+    </section>
 
-    <h2>2. פיקסלים וצבעים</h2>
-    <label>רזולוציה: <span id="gridLabel">24</span> פיקסלים לרוחב
-      <input id="gridRange" type="range" min="12" max="40" value="24" step="2">
-    </label>
-    <label>מספר צבעים: <span id="colorCountLabel">4</span>
-      <input id="colorCountRange" type="range" min="2" max="8" value="4" step="1">
-    </label>
-    <label>בהירות: <span id="brightLabel">0</span>
-      <input id="brightRange" type="range" min="-80" max="80" value="0" step="5">
-    </label>
-    <label>ניגודיות: <span id="contrastLabel">0</span>
-      <input id="contrastRange" type="range" min="-80" max="80" value="0" step="5">
-    </label>
-    <div class="row">
-      <button id="bgToggle" class="active">הסר רקע בהיר ✓</button>
-      <button id="smoothToggle">החלק פיקסלים בודדים</button>
-      <button id="lockToggle">נעל לצבעי פילמנט</button>
-    </div>
-    <div id="palette" class="palette" aria-label="צבעי התמונה"></div>
-    <p class="note">אפשר ללחוץ על צבע בפלטה ולהחליף אותו בצבע פילמנט שיש לך.</p>
-  </section>
+    <section class="card desktop-only">
+      <h2>🖼️ איכות הציור והצבעים</h2>
+      <label>חדות: <span id="gridLabel"></span>
+        <input id="gridRange" type="range" min="24" max="80" step="4">
+      </label>
+      <label>מספר צבעים מרבי: <span id="colorCountLabel"></span>
+        <input id="colorCountRange" type="range" min="2" max="8" step="1">
+      </label>
+      <label>בהירות: <span id="brightLabel"></span>
+        <input id="brightRange" type="range" min="-80" max="80" step="5">
+      </label>
+      <label>ניגודיות: <span id="contrastLabel"></span>
+        <input id="contrastRange" type="range" min="-80" max="80" step="5">
+      </label>
+      <label>הסרת רקע בהיר, רגישות: <span id="bgTolLabel"></span>
+        <input id="bgTolRange" type="range" min="0" max="60" step="2">
+      </label>
+      <div class="row">
+        <button id="smoothToggle">החלק פיקסלים בודדים</button>
+        <button id="lockToggle">נעל לצבעי פילמנט</button>
+      </div>
+      <div id="palette" class="palette" aria-label="צבעי הציור"></div>
+      <p class="note">לחצו על צבע כדי להחליף אותו בצבע פילמנט שיש לכם.</p>
+    </section>
 
-  <section class="controls" id="shapeControls" hidden>
-    <h2>צורה</h2>
-    <div class="row">
-      <button data-shape="circle">⭕ עיגול</button>
-      <button data-shape="square">⬜ ריבוע</button>
-      <button data-shape="hexagon">⬡ משושה</button>
-      <button data-shape="heart">❤️ לב</button>
-      <button data-shape="star">⭐ כוכב</button>
-      <button data-shape="diamond">💎 יהלום</button>
-      <button data-shape="oval">🥚 אליפסה</button>
-      <button data-shape="triangle">🔺 משולש</button>
-      <button data-shape="cloud">☁️ ענן</button>
-    </div>
-    <h2>טקסט על הקליקר</h2>
-    <input id="textInput" type="text" value="ינאי" maxlength="20" placeholder="השם שלך">
-    <label>גופן
-      <select id="fontSelect">
-        <option value="bold">עבה רגיל</option>
-        <option value="rounded">מעוגל</option>
-        <option value="serif">קלאסי</option>
-        <option value="mono">מכונת כתיבה</option>
-        <option value="hand">כתב יד</option>
-      </select>
-    </label>
-    <h2>צבעים</h2>
-    <div class="row colors">
-      <label>בסיס <input id="baseColor" type="color" value="#2563eb"></label>
-      <label>טקסט <input id="textColor" type="color" value="#ffffff"></label>
-    </div>
-    <div class="row">
-      <button data-raised="1">טקסט בולט</button>
-      <button data-raised="0">טקסט חרוט</button>
-    </div>
-  </section>
+    <section class="card phone-keep">
+      <h2>🧱 גוף הקליקר</h2>
+      <h3 class="desktop-only">צורת הגוף</h3>
+      <div class="row desktop-only" id="bodyShapeRow"></div>
+      <label>רוחב: <span id="widthLabel"></span> מ"מ
+        <input id="sizeRange" type="range" min="28" max="90" step="1">
+      </label>
+      <label class="desktop-only">עומק: <span id="depthLabel"></span> מ"מ
+        <input id="depthRange" type="range" min="24" max="90" step="1">
+      </label>
+      <label class="desktop-only">עובי גוף: <span id="thickLabel"></span> מ"מ
+        <input id="thickRange" type="range" min="3" max="9" step="0.5">
+      </label>
+      <label class="desktop-only">גובה הציור: <span id="pixelHeightLabel"></span> מ"מ
+        <input id="pixelHeightRange" type="range" min="0.8" max="4" step="0.2">
+      </label>
+      <label>צבע גוף <input id="bodyColor" type="color" value="#ffffff"></label>
+      <div class="row desktop-only">
+        <button id="mxToggle">חור למתג Cherry MX</button>
+        <button id="holeToggle">חור למחזיק מפתחות</button>
+      </div>
+      <label class="desktop-only" id="holePosWrap">מיקום החור
+        <select id="holePos">
+          <option value="top">למעלה</option>
+          <option value="bottom">למטה</option>
+          <option value="right">מימין</option>
+          <option value="left">משמאל</option>
+        </select>
+      </label>
+    </section>
 
-  <section class="controls">
-    <h2>גוף הקליקר</h2>
-    <label>רוחב: <span id="widthLabel">48</span> מ"מ
-      <input id="sizeRange" type="range" min="28" max="90" value="48" step="1">
-    </label>
-    <label>עובי גוף: <span id="thickLabel">5</span> מ"מ
-      <input id="thickRange" type="range" min="3" max="9" value="5" step="0.5">
-    </label>
-    <label>גובה הציור: <span id="pixelHeightLabel">2</span> מ"מ
-      <input id="pixelHeightRange" type="range" min="0.8" max="4" value="2" step="0.2">
-    </label>
-    <div class="row">
-      <button id="mxToggle" class="active">חור למתג Cherry MX ✓</button>
-      <button id="holeToggle">חור למחזיק מפתחות</button>
-    </div>
-    <label>צבע גוף <input id="bodyColor" type="color" value="#1f2937"></label>
+    <section class="card desktop-only">
+      <h2>🔘 מכסה עם גזע מתג</h2>
+      <div class="row">
+        <button id="capToggle">מכסה + גזע Cherry MX</button>
+      </div>
+      <label>צבע מכסה <input id="capColor" type="color" value="#ffb020"></label>
+      <p class="note">המכסה מודפס ליד הגוף, עם גזע צלב שמתחבר למתג ה־MX.</p>
+    </section>
 
-    <h2>מכסה עם גזע מתג</h2>
-    <div class="row">
-      <button id="capToggle" class="active">מכסה + גזע Cherry MX ✓</button>
-    </div>
-    <label>צבע מכסה <input id="capColor" type="color" value="#ffb020"></label>
-    <p class="note">המכסה מודפס ליד הגוף, עם גזע צלב שמתחבר למתג ה־MX. בתצוגת התלת־ממד הוא מרחף מעל הגוף.</p>
+    <section class="card desktop-only" id="exportCard">
+      <h2>⬇️ הורדה להדפסה</h2>
+      <button id="mfBtn" class="primary big">הורד 3MF צבעוני ל־Bambu Studio</button>
+      <button id="scadBtn" class="secondary big">הורד OpenSCAD צבעוני (.scad)</button>
+      <button id="stlBtn" class="secondary big">הורד STL (צבע אחד)</button>
+      <button id="copyBtn" class="secondary big">📋 העתק הגדרות</button>
+      <p class="note">ה־3MF כולל אובייקט נפרד לכל צבע ולמכסה, עם שיוך אקסטרודר ל־AMS. החור המרכזי 14×14 מ"מ למתג MX. מומלץ להדפיס ניסיון קטן ולבדוק התאמת מתג וגזע.</p>
+    </section>
 
-    <h2>הורדה להדפסה</h2>
-    <button id="mfBtn" class="primary">⬇️ הורד 3MF צבעוני ל־Bambu Studio</button>
-    <button id="scadBtn" class="secondary">⬇️ הורד OpenSCAD צבעוני (.scad)</button>
-    <button id="stlBtn" class="secondary">⬇️ הורד STL (צבע אחד)</button>
-    <button id="copyBtn" class="secondary">📋 העתק הגדרות</button>
+    <section class="card phone-only">
+      <button id="sharePhoneBtn" class="primary big">🔗 העתק קישור לעיצוב</button>
+      <p class="note">פתחו את הקישור במחשב כדי לערוך הכול ולהוריד להדפסה ב־Bambu Studio.</p>
+    </section>
     <p id="status" class="status" aria-live="polite"></p>
-    <p class="note">ה־3MF כולל אובייקט נפרד לכל צבע ולמכסה, עם שיוך אקסטרודר ל־AMS ב־Bambu Studio. ה־OpenSCAD כולל מודול נפרד לכל צבע. החור המרכזי הוא 14×14 מ"מ למתג MX, וגזע המכסה הוא צלב של כ־3.9 מ"מ. מומלץ להדפיס ניסיון קטן ולבדוק שהמתג והגזע נכנסים בלחץ קל לפני הדפסה סופית.</p>
+  </aside>
+
+  <!-- preview -->
+  <section class="preview-wrap" aria-label="תצוגה מקדימה">
+    <div class="preview-toolbar">
+      <div class="row">
+        <button id="view2dBtn" class="active">✏️ עריכה</button>
+        <button id="view3dBtn">🧊 תלת־ממד</button>
+        <button id="resetViewBtn">🎯 אפס מבט</button>
+      </div>
+      <div class="row desktop-only">
+        <button id="gridToggle">▦ רשת</button>
+        <button id="snapToggle">🧲 הצמדה</button>
+        <button id="zoomOutBtn">➖</button>
+        <span id="zoomLabel">100%</span>
+        <button id="zoomInBtn">➕</button>
+      </div>
+    </div>
+    <div class="preview-stage" id="stage">
+      <svg id="editorSvg" role="img" aria-label="עורך הקליקר"></svg>
+      <canvas id="preview3d" hidden></canvas>
+    </div>
+    <div class="preview-foot">
+      <span id="sizeLabel" class="size-label"></span>
+      <span class="note desktop-only">גוררים אלמנט כדי להזיז · גלגלת על אלמנט נבחר משנה גודל · חצים מזיזים · Delete מוחק</span>
+      <span class="note phone-only">גוררים את הציור כדי להזיז אותו</span>
+    </div>
   </section>
+
+  <!-- layers -->
+  <aside class="panel layers-panel desktop-only" aria-label="שכבות">
+    <section class="card">
+      <h2>📚 שכבות</h2>
+      <div id="layersList" class="layers"></div>
+      <p class="note">השכבה העליונה ברשימה מצוירת אחרונה, מעל האחרות.</p>
+    </section>
+    <section class="card">
+      <h2>💡 טיפים</h2>
+      <ul class="tips">
+        <li>לוגו עם רקע שקוף (PNG) עובד הכי טוב.</li>
+        <li>אפשר לשלב תמונה, טקסט וצורות באותו קליקר.</li>
+        <li>חדות גבוהה = קצוות חלקים יותר, קובץ כבד יותר.</li>
+        <li>העיצוב נשמר אוטומטית בדפדפן.</li>
+      </ul>
+    </section>
+  </aside>
 </main>
 
-<footer>נבנה על ידי ינאי · גרסה 4</footer>
+<footer>נבנה על ידי ינאי · גרסה 5</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=4"></script>
-<script src="preview3d.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="mesh.js?v=5"></script>
+<script src="preview3d.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
