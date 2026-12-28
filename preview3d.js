@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v8 — original 3D preview: renders the same mm triangle meshes that get
+// Clicker Generator v9 — original 3D preview: renders the same mm triangle meshes that get
 // exported, using Three.js from CDN. Drag = rotate, wheel/pinch = zoom,
 // two-finger drag / right-drag = pan. Falls back gracefully if the CDN
 // is unreachable (the 2D preview stays available).

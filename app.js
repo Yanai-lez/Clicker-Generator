@@ -1188,10 +1188,12 @@ if (typeof document !== "undefined") {
       keychainSize: b.keychainSize,
       bodyOutlinePoints: b.shape === "outline" ? null
         : shapePoints(b.shape, b.width, b.depth, { sides: b.polygonSides }),
-      relief: b.relief, showSwitch: ui.showSwitch || ui.exploded,
+      relief: b.relief, showSwitch: ui.showSwitch,
       bottomGrid,
       bodyFromArtwork: b.shape === "outline",
-      bodyShapePoints: (b.shape === "rounded" || b.shape === "outline") ? null
+      bodyShapePoints: b.shape === "outline" ? null
+        : shapePoints(b.shape, b.width, b.depth, { sides: b.polygonSides }),
+      capShapePoints: b.shape === "outline" ? null
         : shapePoints(b.shape, b.width, b.depth, { sides: b.polygonSides }),
     };
   }
@@ -2178,7 +2180,7 @@ if (typeof document !== "undefined") {
     ui.exploded = false; ui.view3d = true; render();
   });
   $("explodedBtn").addEventListener("click", () => {
-    ui.exploded = true; ui.view3d = true; render();
+    ui.exploded = true; ui.view3d = true; ui.showSwitch = true; render();
   });
   $("switchToggle").addEventListener("click", () => {
     ui.showSwitch = !ui.showSwitch; ui.view3d = true; render();
@@ -2380,7 +2382,7 @@ if (typeof document !== "undefined") {
     let scad = generateScad(state, grid);
     if (state.body.cap) {
       scad += MeshEngine.capScad({
-        widthMm: state.body.width, capColor: state.body.capColor,
+        widthMm: state.body.width, depthMm: state.body.depth, capColor: state.body.capColor,
       });
     }
     download("clicker.scad", new Blob([scad], { type: "text/plain;charset=utf-8" }));

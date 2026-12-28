@@ -47,8 +47,11 @@ file ready to 3D print.
   ready-made designs with categories
 - Build-plate preview (A1 / P1 / X1 / A1 mini), assembled/exploded
   view with the MX switch visible, and a cut-open view
-- Cap piece with a Cherry MX stem cross (~3.9 mm), printed beside
-  the body and shown floating above it in the 3D preview
+- Full-size cap plate matching the body shape, with a Cherry MX stem
+  cross (~3.9 mm); the artwork sits on the cap in the assembled 3D
+  preview, exploded view lifts body / switch / cap / artwork layers
+  vertically without changing scale or alignment, and the cap is
+  printed beside the body
 - Live 3D preview (drag to rotate, pinch/wheel to zoom, two fingers
   to pan) rendering the same meshes that get exported, plus the 2D
   editor view
