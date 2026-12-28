@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v6 — original geometry engine.
+// Clicker Generator v7 — original geometry engine.
 // Builds closed triangle meshes in millimeters: body frame with a real
 // 14x14 Cherry MX socket hole, merged color-region prisms, and a cap
 // with an MX stem cross. Exports multicolor 3MF (stored-zip + XML)
@@ -104,14 +104,16 @@ function pointInPolygon(x, y, pts) {
   }
   return inside;
 }
-function addPrismWithRectHole(out, ptsIn, hx, hy, z0, z1) {
+function addPrismWithRectHole(out, ptsIn, hx, hy, z0, z1, holePtsIn) {
   let pts = ptsIn.filter((p, i) => {
     const q = ptsIn[(i + 1) % ptsIn.length];
     return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9;
   });
   if (signedArea(pts) < 0) pts = pts.slice().reverse();
   // hole corners, clockwise (opposite the CCW outer polygon)
-  let hole = [[-hx, -hy], [-hx, hy], [hx, hy], [hx, -hy]];
+  let hole = holePtsIn ? holePtsIn.map((p) => p.slice())
+    : [[-hx, -hy], [-hx, hy], [hx, hy], [hx, -hy]];
+  if (signedArea(hole) > 0) hole = hole.slice().reverse();
   // bridge from the outer vertex nearest the hole's top-right corner
   let oi = 0, best = Infinity;
   pts.forEach(([x, y], i) => {
@@ -139,7 +141,7 @@ function addPrismWithRectHole(out, ptsIn, hx, hy, z0, z1) {
     const A = merged[a], B = merged[b], C = merged[c];
     area += Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) / 2;
   }
-  const expected = Math.abs(signedArea(pts)) - 4 * hx * hy;
+  const expected = Math.abs(signedArea(pts)) - Math.abs(signedArea(hole));
   if (Math.abs(area - expected) > expected * 0.02 + 0.5) return false;
   const top = merged.map(([x, y]) => [x, y, z1]);
   const bot = merged.map(([x, y]) => [x, y, z0]);
@@ -159,6 +161,17 @@ function addPrismWithRectHole(out, ptsIn, hx, hy, z0, z1) {
       [hole[i][0], hole[i][1], z1], [hole[j][0], hole[j][1], z1]);
   }
   return true;
+}
+// hollow ring between outer and inner polygons (rim, hollow walls)
+function addPrismRing(out, outerIn, innerIn, z0, z1) {
+  let outer = outerIn.slice();
+  if (signedArea(outer) < 0) outer.reverse();
+  let inner = innerIn.slice();
+  if (signedArea(inner) > 0) inner.reverse(); // CW hole
+  const trial = [];
+  const ok = addPrismWithRectHole(trial, outer, 1, 1, z0, z1, inner);
+  if (ok) { out.push(...trial); return true; }
+  return false;
 }
 // fallback shaped body: raster cells inside the polygon, minus socket
 function addCellBody(out, pts, width, depth, thick, socket) {
@@ -301,6 +314,12 @@ function buildModel(o) {
   const body = [];
   const bodyPts = o.bodyShapePoints || null;
   const socket = mClamp(o.socketSize || MX.socket, 13.4, 15);
+  const socketRot = (o.socketRotation || 0) * Math.PI / 180;
+  const socketHolePts = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, y]) => {
+    const px = x * socket / 2, py = y * socket / 2;
+    return [px * Math.cos(socketRot) - py * Math.sin(socketRot),
+      px * Math.sin(socketRot) + py * Math.cos(socketRot)];
+  });
   if (o.bodyFromArtwork && grid) {
     // body follows the artwork silhouette, dilated by ~2 cells
     const { w, h, cells } = grid;
@@ -326,7 +345,7 @@ function buildModel(o) {
     let ok = false;
     if (o.mxSocket) {
       const trial = [];
-      ok = addPrismWithRectHole(trial, bodyPts, socket / 2, socket / 2, 0, thick);
+      ok = addPrismWithRectHole(trial, bodyPts, socket / 2, socket / 2, 0, thick, socketHolePts);
       if (ok) body.push(...trial);
     }
     if (!ok) {
@@ -338,13 +357,38 @@ function buildModel(o) {
   } else {
     addBox(body, -width / 2, -depth / 2, 0, width, depth, thick);
   }
+  if ((o.hollow || o.rimHeight > 0) && o.bodyOutlinePoints && !o.bodyFromArtwork) {
+    const outer = o.bodyOutlinePoints;
+    const inner = outer.map(([x, y]) => [x * (width - 5) / width, y * (depth - 5) / depth]);
+    if (o.hollow) {
+      const topT = Math.min(2.2, thick * 0.45);
+      const walls = [];
+      if (addPrismRing(walls, outer, inner, 0, thick - topT)) {
+        const top = [];
+        let okTop = false;
+        if (o.mxSocket) {
+          okTop = addPrismWithRectHole(top, outer, socket / 2, socket / 2,
+            thick - topT, thick, socketHolePts);
+        }
+        if (!okTop) { top.length = 0; addPrism(top, outer, thick - topT, thick); }
+        body.length = 0;
+        body.push(...walls, ...top);
+      }
+    }
+    if (o.rimHeight > 0) {
+      const rimInner = outer.map(([x, y]) => [x * (width - 4) / width, y * (depth - 4) / depth]);
+      addPrismRing(body, outer, rimInner, thick, thick + mClamp(o.rimHeight, 0, 4));
+    }
+  }
   if (o.keychain) {
     const pos = o.keychainPos || "top";
     const ring = {
       top: [0, depth / 2 + 2.5], bottom: [0, -depth / 2 - 2.5],
       right: [width / 2 + 2.5, 0], left: [-width / 2 - 2.5, 0],
     }[pos] || [0, depth / 2 + 2.5];
-    addRing(body, ring[0], ring[1], 5.5, 2.4, 0, thick);
+    addRing(body, ring[0], ring[1],
+      o.keychainStyle === "ring" ? (o.keychainSize || 7) : 5.5,
+      o.keychainStyle === "ring" ? (o.keychainSize || 7) - 2.2 : 2.4, 0, thick);
   }
   objects.push({
     name: "body",
@@ -602,7 +646,7 @@ color("${o.capColor || "#ffb020"}")
 
 const MeshEngine = {
   MX, addBox, addPrism, addPrismWithRectHole, addCellBody, pointInPolygon,
-  addFrame, addRing, addCap, addSwitch, mergeRects,
+  addFrame, addRing, addCap, addSwitch, addPrismRing, mergeRects,
   stemCrossPoints, addStemCross, roundedRectPoints, buildModel, validateMesh,
   crc32, zipStored, generate3mf, capScad,
 };

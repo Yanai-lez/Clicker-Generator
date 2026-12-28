@@ -1,5 +1,5 @@
 "use strict";
-// Clicker Generator v6 — original code and design.
+// Clicker Generator v7 — original code and design.
 // Layered element editor (image/logo, presets, text, shapes, icons)
 // rasterized to a small color palette, then exported as multicolor
 // 3MF / STL / OpenSCAD using mesh.js. All geometry in millimeters.
@@ -101,10 +101,77 @@ function snapToFilaments(palette) {
     return best;
   });
 }
-function adjustPixel(r, g, b, brightness, contrast) {
+function adjustPixel(r, g, b, brightness, contrast, hue, gamma) {
   const f = (259 * (contrast + 255)) / (255 * (259 - contrast));
   const adj = (v) => clamp(f * (v + brightness - 128) + 128, 0, 255);
-  return [adj(r), adj(g), adj(b)];
+  let R = adj(r), G = adj(g), B = adj(b);
+  if (gamma && gamma !== 1) {
+    const gm = (v) => 255 * Math.pow(clamp(v, 0, 255) / 255, gamma);
+    R = gm(R); G = gm(G); B = gm(B);
+  }
+  if (hue) {
+    const a = hue * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const m = [
+      0.213 + cos * 0.787 - sin * 0.213, 0.715 - cos * 0.715 - sin * 0.715,
+      0.072 - cos * 0.072 + sin * 0.928,
+      0.213 - cos * 0.213 + sin * 0.143, 0.715 + cos * 0.285 + sin * 0.140,
+      0.072 - cos * 0.072 - sin * 0.283,
+      0.213 - cos * 0.213 - sin * 0.787, 0.715 - cos * 0.715 + sin * 0.715,
+      0.072 + cos * 0.928 + sin * 0.072,
+    ];
+    [R, G, B] = [
+      R * m[0] + G * m[1] + B * m[2],
+      R * m[3] + G * m[4] + B * m[5],
+      R * m[6] + G * m[7] + B * m[8],
+    ].map((v) => clamp(v, 0, 255));
+  }
+  return [R, G, B];
+}
+// fill enclosed transparent holes with the surrounding majority color
+function fillHoles(cells, w, h) {
+  const outside = new Uint8Array(w * h);
+  const queue = [];
+  for (let x = 0; x < w; x++) { queue.push(x, (h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { queue.push(y * w, y * w + w - 1); }
+  while (queue.length) {
+    const i = queue.pop();
+    if (outside[i] || cells[i] >= 0) continue;
+    outside[i] = 1;
+    const x = i % w, y = Math.floor(i / w);
+    if (x > 0) queue.push(i - 1);
+    if (x < w - 1) queue.push(i + 1);
+    if (y > 0) queue.push(i - w);
+    if (y < h - 1) queue.push(i + w);
+  }
+  const out = cells.slice();
+  for (let i = 0; i < w * h; i++) {
+    if (cells[i] >= 0 || outside[i]) continue;
+    const counts = new Map();
+    const x = i % w, y = Math.floor(i / w);
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const v = cells[ny * w + nx];
+      if (v >= 0) counts.set(v, (counts.get(v) || 0) + 1);
+    }
+    let best = -1, bestN = 0;
+    for (const [v, n] of counts) if (n > bestN) { best = v; bestN = n; }
+    if (best >= 0) out[i] = best;
+  }
+  return out;
+}
+// bridge fixing: fill empty cells sandwiched between same-color cells
+function fixBridges(cells, w, h) {
+  const out = cells.slice();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (cells[i] >= 0) continue;
+    const left = x > 0 ? cells[i - 1] : -1, right = x < w - 1 ? cells[i + 1] : -1;
+    const up = y > 0 ? cells[i - w] : -1, down = y < h - 1 ? cells[i + w] : -1;
+    if (left >= 0 && left === right) out[i] = left;
+    else if (up >= 0 && up === down) out[i] = up;
+  }
+  return out;
 }
 
 // ---------- built-in pixel presets (original patterns) ----------
@@ -197,11 +264,12 @@ function presetGrid(name, targetW) {
 
 // ---------- shapes & fonts ----------
 const BODY_SHAPES = [
-  ["outline", "✂️ מתאר"], ["rounded", "▢ מעוגל"], ["circle", "⭕ עיגול"],
-  ["square", "⬜ ריבוע"], ["heart", "❤️ לב"], ["star", "⭐ כוכב"],
-  ["polygon", "⬟ מצולע"], ["shield", "🛡️ מגן"], ["arch", "🌈 קשת"],
-  ["hexagon", "⬡ משושה"], ["diamond", "💎 יהלום"], ["oval", "🥚 אליפסה"],
-  ["triangle", "🔺 משולש"], ["cloud", "☁️ ענן"],
+  ["outline", "מתאר"], ["rounded", "מעוגל"], ["circle", "עיגול"],
+  ["square", "ריבוע"], ["heart", "לב"], ["star", "כוכב"],
+  ["polygon", "מצולע"], ["shield", "מגן"], ["arch", "קשת"],
+  ["hexagon", "משושה"], ["diamond", "יהלום"], ["oval", "אליפסה"],
+  ["triangle", "משולש"], ["cloud", "ענן"], ["rectangle", "מלבן"],
+  ["octagon", "מתומן"], ["drop", "טיפה"], ["flower", "פרח"],
 ];
 const SHAPES = BODY_SHAPES.map(([s]) => s).filter((s) => s !== "rounded" && s !== "outline");
 const FONTS = {
@@ -313,6 +381,33 @@ function shapePoints(shape, size, sizeY, opts) {
     pts.push([-rx, 0]);
     return pts;
   }
+  if (shape === "rectangle") return shapePoints("square", size, sizeY);
+  if (shape === "octagon") {
+    const pts = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI / 4) * i + Math.PI / 8;
+      pts.push([rx * Math.cos(a), ry * Math.sin(a)]);
+    }
+    return pts;
+  }
+  if (shape === "drop") {
+    const pts = [];
+    for (let i = 0; i <= 56; i++) {
+      const t = i / 56 * Math.PI * 2;
+      const r = 0.62 + 0.38 * Math.sin(t);
+      pts.push([rx * r * Math.cos(t) * 0.82, ry * (Math.sin(t) * 0.92 + 0.08)]);
+    }
+    return pts;
+  }
+  if (shape === "flower") {
+    const pts = [];
+    for (let i = 0; i <= 90; i++) {
+      const a = i / 90 * Math.PI * 2;
+      const r = 0.78 + 0.22 * Math.cos(a * 6);
+      pts.push([rx * r * Math.cos(a), ry * r * Math.sin(a)]);
+    }
+    return pts;
+  }
   if (shape === "hexagon") return scaleY(hexPoints(rx));
   if (shape === "star") return scaleY(starPoints(rx, rx * 0.48));
   return scaleY(heartPoints(size));
@@ -338,7 +433,9 @@ function makeElement(type, props) {
     id: uid(), type, name: type, x: 0, y: 0, size: 30, rotation: 0,
     flipX: false, flipY: false, visible: true,
     color: "#e63946", text: "", font: "bold", shape: "heart",
-    preset: "heart", src: null, aspect: 1,
+    preset: "heart", src: null, aspect: 1, blocks: null,
+    align: "center", lineSpacing: 1.15, letterSpacing: 0,
+    weight: true, italic: false, curve: 0, outline: false,
   }, props || {});
 }
 function defaultState() {
@@ -355,13 +452,16 @@ function defaultState() {
       color: "#ffffff", mx: true, keychain: false, keychainPos: "top",
       cap: true, capColor: "#ffb020", lockSize: true, polygonSides: 6,
       relief: "raised", socketSize: 14, stemScale: 100,
-      bottomText: "", bottomColor: "#2563eb",
-      texture: { type: "none", color: "#dbeafe", gap: 6 },
+      bottomText: "", bottomColor: "#2563eb", bottomLogo: null,
+      rimHeight: 0, hollow: false, socketRotation: 0, switchType: "mx",
+      keychainStyle: "hole", keychainSize: 7,
+      texture: { type: "none", color: "#dbeafe", gap: 6, strength: 80 },
     },
     art: {
       resolution: 56, maxColors: 6, brightness: 0, contrast: 0,
       bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
-      rotation: 0,
+      rotation: 0, hue: 0, gamma: 1, margin: 1,
+      fillHoles: false, bridge: false, cutToShape: true,
     },
     elements: [heart, text],
     selectedId: heart.id,
@@ -373,7 +473,8 @@ function elementHeight(el) {
     const p = PRESETS[el.preset] || PRESETS.heart;
     return el.size * p.rows.length / p.rows[0].length;
   }
-  if (el.type === "text") return el.size * 0.85;
+  if (el.type === "blocks" && el.blocks) return el.size * el.blocks.h / el.blocks.w;
+  if (el.type === "text") return el.size * 0.85 * (el.text || "").split("\n").length;
   return el.size * 0.92;
 }
 function elementWidth(el) {
@@ -416,11 +517,12 @@ function decodeShare(code) {
   return deserializeState(json);
 }
 // clip artwork cells to the body outline (inset) and the MX socket
-function clipGrid(grid, body) {
+function clipGrid(grid, body, art) {
+  const margin = art && art.margin != null ? art.margin : 1;
   const { w, h, cells } = grid;
   const cell = body.width / w, cellD = body.depth / h;
-  const insetPts = body.shape === "outline" ? null
-    : shapePoints(body.shape, body.width - 2, body.depth - 2,
+  const insetPts = (body.shape === "outline" || (art && art.cutToShape === false)) ? null
+    : shapePoints(body.shape, body.width - 2 * margin, body.depth - 2 * margin,
       { sides: body.polygonSides });
   const out = cells.slice();
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -552,13 +654,40 @@ function parseStl(buffer) {
   return tris;
 }
 
+function parseObj(text) {
+  const verts = [], tris = [];
+  for (const line of String(text).split(/\r?\n/)) {
+    const parts = line.trim().split(/\s+/);
+    if (parts[0] === "v") verts.push([Number(parts[1]), Number(parts[2]), Number(parts[3])]);
+    else if (parts[0] === "f") {
+      const idx = parts.slice(1).map((p) => {
+        let n = parseInt(p.split("/")[0], 10);
+        if (n < 0) n = verts.length + n + 1;
+        return verts[n - 1];
+      }).filter(Boolean);
+      for (let i = 1; i + 1 < idx.length; i++) tris.push([idx[0], idx[i], idx[i + 1]]);
+    }
+  }
+  return tris;
+}
+function parse3mfModelXml(xml) {
+  const verts = [...xml.matchAll(/<vertex[^>]*x="([\-0-9.eE+]+)"[^>]*y="([\-0-9.eE+]+)"[^>]*z="([\-0-9.eE+]+)"/g)]
+    .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])]);
+  const tris = [];
+  for (const m of xml.matchAll(/<triangle[^>]*v1="(\d+)"[^>]*v2="(\d+)"[^>]*v3="(\d+)"/g)) {
+    const t = [verts[+m[1]], verts[+m[2]], verts[+m[3]]];
+    if (t.every(Boolean)) tris.push(t);
+  }
+  return tris;
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     quantize, smoothCells, runsOf, presetGrid, shapePath, shapePoints,
     snapToFilaments, adjustPixel, PRESETS, SHAPES, BODY_SHAPES, FONTS,
     defaultState, makeElement, elementHeight, elementWidth,
     serializeState, deserializeState, encodeShare, decodeShare,
-    clipGrid, generateScad, paramsText, trianglesToStl, pointInPolygon, parseStl, PRESET_CATEGORIES,
+    clipGrid, generateScad, paramsText, trianglesToStl, pointInPolygon, parseStl, parseObj, parse3mfModelXml, fillHoles, fixBridges, PRESET_CATEGORIES,
   };
 }
 
@@ -677,6 +806,15 @@ if (typeof document !== "undefined") {
           ctx.fillRect(-wPx / 2 + rx * cw, -hPx / 2 + ry * ch, cw + 0.6, ch + 0.6);
         });
       });
+    } else if (el.type === "blocks" && el.blocks) {
+      const bg = el.blocks;
+      const cw = wPx / bg.w, ch = hPx / bg.h;
+      for (let y = 0; y < bg.h; y++) for (let x = 0; x < bg.w; x++) {
+        const c = bg.cells[y * bg.w + x];
+        if (c < 0) continue;
+        ctx.fillStyle = bg.palette[c];
+        ctx.fillRect(-wPx / 2 + x * cw, -hPx / 2 + y * ch, cw + 0.6, ch + 0.6);
+      }
     } else if (el.type === "shape") {
       const pts = shapePoints(el.shape, el.size);
       ctx.beginPath();
@@ -689,14 +827,44 @@ if (typeof document !== "undefined") {
       ctx.fill();
     } else if (el.type === "text") {
       ctx.fillStyle = el.color;
+      ctx.strokeStyle = el.color;
       const fontCss = (FONTS[el.font] || FONTS.bold).css;
-      const weight = fontCss.startsWith("bold") ? "bold " : "";
       const family = fontCss.replace(/^bold\s+/, "");
-      ctx.font = `${weight}${el.size / cell}px ${family}`;
-      ctx.textAlign = "center";
+      const weight = el.weight === false ? "" : "bold ";
+      const style = el.italic ? "italic " : "";
+      const px = el.size / cell;
+      ctx.font = `${style}${weight}${px}px ${family}`;
       ctx.textBaseline = "middle";
       ctx.direction = "rtl";
-      ctx.fillText(el.text || "", 0, 0);
+      try { ctx.letterSpacing = `${(el.letterSpacing || 0) / cell}px`; } catch (e) {}
+      const lines = String(el.text || "").split("\n");
+      const lineH = px * (el.lineSpacing || 1.15);
+      lines.forEach((line, li) => {
+        const yOff = (li - (lines.length - 1) / 2) * lineH;
+        if (el.curve) {
+          // draw characters along an arc
+          const chars = [...line];
+          const radius = px * 220 / Math.max(8, Math.abs(el.curve));
+          const dir = el.curve > 0 ? 1 : -1;
+          const total = chars.length;
+          chars.forEach((ch, ci) => {
+            const ang = (ci - (total - 1) / 2) * (px * 0.62 / radius) * -dir;
+            ctx.save();
+            ctx.translate(Math.sin(ang) * radius * dir,
+              yOff + (1 - Math.cos(ang)) * radius * dir);
+            ctx.rotate(ang * dir);
+            ctx.textAlign = "center";
+            if (el.outline) ctx.strokeText(ch, 0, 0); else ctx.fillText(ch, 0, 0);
+            ctx.restore();
+          });
+        } else {
+          ctx.textAlign = el.align || "center";
+          const xOff = el.align === "right" ? wPx / 2 : el.align === "left" ? -wPx / 2 : 0;
+          if (el.outline) ctx.strokeText(line, xOff, yOff);
+          else ctx.fillText(line, xOff, yOff);
+        }
+      });
+      try { ctx.letterSpacing = "0px"; } catch (e) {}
     }
     ctx.restore();
   }
@@ -705,6 +873,7 @@ if (typeof document !== "undefined") {
     if (!t.type || t.type === "none") return;
     const gap = Math.max(2, (t.gap || 6) / cell);
     ctx.save();
+    ctx.globalAlpha = (t.strength || 80) / 100;
     ctx.fillStyle = t.color || "#dbeafe";
     ctx.strokeStyle = t.color || "#dbeafe";
     if (t.type === "dots") {
@@ -734,9 +903,10 @@ if (typeof document !== "undefined") {
     }
     ctx.restore();
   }
+  let bottomLogoImg = null;
   function rasterizeBottom() {
     const b = state.body;
-    if (!b.bottomText) return null;
+    if (!b.bottomText && !b.bottomLogo) return null;
     const w = state.art.resolution;
     const h = clamp(Math.round(w * b.depth / b.width), 8, 120);
     const cell = b.width / w;
@@ -745,12 +915,37 @@ if (typeof document !== "undefined") {
     let ctx = null;
     try { ctx = cv.getContext("2d", { willReadFrequently: true }); } catch (e) { return null; }
     if (!ctx) return null;
-    ctx.fillStyle = b.bottomColor;
-    ctx.font = `bold ${Math.max(6, b.depth * 0.26 / cell)}px Arial, sans-serif`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.direction = "rtl";
-    ctx.fillText(b.bottomText, w / 2, h / 2);
+    if (b.bottomLogo) {
+      if (!bottomLogoImg || bottomLogoImg.src !== b.bottomLogo) {
+        bottomLogoImg = new Image();
+        bottomLogoImg.onload = () => render();
+        bottomLogoImg.src = b.bottomLogo;
+      }
+      if (bottomLogoImg.complete && bottomLogoImg.naturalWidth) {
+        const s2 = Math.min(w * 0.7 / bottomLogoImg.naturalWidth,
+          h * 0.7 / bottomLogoImg.naturalHeight);
+        const dw = bottomLogoImg.naturalWidth * s2;
+        const dh = bottomLogoImg.naturalHeight * s2;
+        ctx.drawImage(bottomLogoImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      }
+    } else {
+      ctx.fillStyle = b.bottomColor;
+      ctx.font = `bold ${Math.max(6, b.depth * 0.26 / cell)}px Arial, sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.direction = "rtl";
+      ctx.fillText(b.bottomText, w / 2, h / 2);
+    }
     let data;
     try { data = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+    if (b.bottomLogo) {
+      const pixels = [];
+      for (let i = 0; i < w * h; i++) {
+        pixels.push(data[i * 4 + 3] < 128 ? null
+          : [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]);
+      }
+      const q = quantize(pixels, 4);
+      if (!q.palette.length) return null;
+      return { w, h, cells: q.cells, palette: q.palette };
+    }
     const cells = [];
     for (let i = 0; i < w * h; i++) cells.push(data[i * 4 + 3] < 128 ? -1 : 0);
     if (!cells.some((c) => c >= 0)) return null;
@@ -776,13 +971,15 @@ if (typeof document !== "undefined") {
     const pixels = [];
     for (let i = 0; i < w * h; i++) {
       const r = data[i * 4], g = data[i * 4 + 1], bl = data[i * 4 + 2], al = data[i * 4 + 3];
-      pixels.push(al < 128 ? null : adjustPixel(r, g, bl, a.brightness, a.contrast));
+      pixels.push(al < 128 ? null : adjustPixel(r, g, bl, a.brightness, a.contrast, a.hue, a.gamma));
     }
     const q = quantize(pixels, a.maxColors);
     let palette = a.lock ? snapToFilaments(q.palette) : q.palette;
     palette = palette.map((hex, i) => a.paletteOverrides[i] || hex);
     let cells = a.smooth ? smoothCells(q.cells, w, h) : q.cells;
-    return clipGrid({ w, h, cells, palette }, b);
+    if (a.fillHoles) cells = fillHoles(cells, w, h);
+    if (a.bridge) cells = fixBridges(cells, w, h);
+    return clipGrid({ w, h, cells, palette }, b, a);
   }
 
   // ----- editor SVG -----
@@ -881,16 +1078,45 @@ if (typeof document !== "undefined") {
             }));
           });
         });
+      } else if (el.type === "blocks" && el.blocks) {
+        const bg = el.blocks;
+        const cw = wMm / bg.w, ch = hMm / bg.h;
+        for (let y = 0; y < bg.h; y++) for (let x = 0; x < bg.w; x++) {
+          const c = bg.cells[y * bg.w + x];
+          if (c < 0) continue;
+          g.appendChild(svgEl("rect", {
+            x: -wMm / 2 + x * cw, y: -hMm / 2 + y * ch,
+            width: cw + 0.15, height: ch + 0.15, fill: bg.palette[c],
+          }));
+        }
       } else if (el.type === "shape") {
         g.appendChild(svgEl("path", { d: shapePath(el.shape, el.size), fill: el.color }));
       } else if (el.type === "text") {
         const t = svgEl("text", {
-          x: 0, y: 0, "text-anchor": "middle", "dominant-baseline": "middle",
-          fill: el.color, "font-size": el.size, direction: "rtl",
+          x: el.align === "right" ? wMm / 2 : el.align === "left" ? -wMm / 2 : 0,
+          y: 0,
+          "text-anchor": el.align === "right" ? "end" : el.align === "left" ? "start" : "middle",
+          "dominant-baseline": "middle",
+          fill: el.outline ? "none" : el.color,
+          stroke: el.outline ? el.color : "none",
+          "stroke-width": el.outline ? 0.35 : 0,
+          "font-size": el.size, direction: "rtl",
           "unicode-bidi": "plaintext",
+          "letter-spacing": el.letterSpacing || 0,
         });
         t.style.fontFamily = (FONTS[el.font] || FONTS.bold).css;
-        t.textContent = el.text;
+        t.style.fontWeight = el.weight === false ? "400" : "700";
+        t.style.fontStyle = el.italic ? "italic" : "normal";
+        const lines = String(el.text || "").split("\n");
+        lines.forEach((line, li) => {
+          const ts = svgEl("tspan", {
+            x: el.align === "right" ? wMm / 2 : el.align === "left" ? -wMm / 2 : 0,
+            dy: li === 0 ? `${-(lines.length - 1) * 0.5 * (el.lineSpacing || 1.15)}em`
+              : `${el.lineSpacing || 1.15}em`,
+          });
+          ts.textContent = line;
+          t.appendChild(ts);
+        });
         g.appendChild(t);
       }
       artGroup.appendChild(g);
@@ -946,6 +1172,11 @@ if (typeof document !== "undefined") {
       keychainPos: b.keychainPos, bodyColor: b.color,
       cap: b.cap, capColor: b.capColor, capLayout: layout,
       socketSize: b.socketSize, stemScale: (b.stemScale || 100) / 100,
+      socketRotation: b.socketRotation, rimHeight: b.rimHeight,
+      hollow: b.hollow, keychainStyle: b.keychainStyle,
+      keychainSize: b.keychainSize,
+      bodyOutlinePoints: b.shape === "outline" ? null
+        : shapePoints(b.shape, b.width, b.depth, { sides: b.polygonSides }),
       relief: b.relief, showSwitch: ui.showSwitch || ui.exploded,
       bottomGrid,
       bodyFromArtwork: b.shape === "outline",
@@ -1125,6 +1356,24 @@ if (typeof document !== "undefined") {
     $("explodedBtn").classList.toggle("active", ui.exploded);
     $("switchToggle").classList.toggle("active", ui.showSwitch);
     $("cutToggle").classList.toggle("active", ui.cut);
+    $("hueRange").value = state.art.hue; $("hueLabel").textContent = state.art.hue;
+    $("gammaRange").value = state.art.gamma; $("gammaLabel").textContent = state.art.gamma;
+    $("marginRange").value = state.art.margin; $("marginLabel").textContent = state.art.margin;
+    $("holesToggle").classList.toggle("active", state.art.fillHoles);
+    $("bridgeToggle").classList.toggle("active", state.art.bridge);
+    $("cutArtToggle").classList.toggle("active", state.art.cutToShape);
+    $("cutArtToggle").textContent = state.art.cutToShape ? "חתוך לפי צורת הגוף ✓" : "חתוך לפי צורת הגוף";
+    $("textureStrength").value = b.texture.strength;
+    $("textureStrengthLabel").textContent = b.texture.strength;
+    $("rimRange").value = b.rimHeight; $("rimLabel").textContent = b.rimHeight;
+    $("hollowToggle").classList.toggle("active", b.hollow);
+    $("hollowToggle").textContent = b.hollow ? "בסיס חלול ✓" : "בסיס חלול";
+    $("switchType").value = b.switchType;
+    $("socketRotRange").value = b.socketRotation;
+    $("socketRotLabel").textContent = b.socketRotation;
+    $("keychainStyle").value = b.keychainStyle;
+    $("keychainSize").value = b.keychainSize;
+    $("keychainSizeLabel").textContent = b.keychainSize;
     applySection();
     // selected element props
     const sel = selected();
@@ -1144,6 +1393,17 @@ if (typeof document !== "undefined") {
       $("elSizeLabel").textContent = Math.round(sel.size);
       $("elRot").value = sel.rotation;
       $("elRotLabel").textContent = Math.round(sel.rotation);
+      $("elTextAdv").style.display = sel.type === "text" ? "" : "none";
+      $("elAlign").value = sel.align || "center";
+      $("elLineSpacing").value = sel.lineSpacing || 1.15;
+      $("elLineLabel").textContent = sel.lineSpacing || 1.15;
+      $("elLetterSpacing").value = sel.letterSpacing || 0;
+      $("elLetterLabel").textContent = sel.letterSpacing || 0;
+      $("elCurve").value = sel.curve || 0;
+      $("elCurveLabel").textContent = sel.curve || 0;
+      $("elWeightToggle").classList.toggle("active", sel.weight !== false);
+      $("elItalicToggle").classList.toggle("active", !!sel.italic);
+      $("elOutlineToggle").classList.toggle("active", !!sel.outline);
       if (document.activeElement !== $("elX")) $("elX").value = Math.round(sel.x);
       if (document.activeElement !== $("elY")) $("elY").value = Math.round(sel.y);
     }
@@ -1186,7 +1446,7 @@ if (typeof document !== "undefined") {
     if (gridStyle) {
       const [emoji, ...rest] = p.label.split(" ");
       btn.innerHTML = `<span class="pemoji">${emoji}</span><span>${rest.join(" ")}</span>`;
-    } else btn.textContent = p.label;
+    } else btn.textContent = p.label.replace(/^\S+\s/, "");
     btn.addEventListener("click", () => loadPreset(name));
     return btn;
   }
@@ -1211,16 +1471,42 @@ if (typeof document !== "undefined") {
   Object.keys(PRESETS).forEach((name) =>
     $("blocksGrid").appendChild(presetButton(name, true)));
   renderSeasonal();
-  for (const glyph of ICONS.concat(["✿", "♜", "⚙", "✚", "➤"])) {
-    const btn = document.createElement("button");
-    btn.textContent = glyph;
-    btn.addEventListener("click", () => {
-      addElement(makeElement("text", {
-        name: "אייקון " + glyph, text: glyph, color: "#8b5cf6", size: 16, y: 4,
-      }));
-    });
-    $("iconGrid").appendChild(btn);
+  const ICON_LIBRARY = [
+    ["★", "כוכב star"], ["♥", "לב heart love"], ["⚡", "ברק bolt lightning"],
+    ["☀", "שמש sun"], ["☾", "ירח moon"], ["✿", "פרח flower"],
+    ["♫", "מוזיקה תו music note"], ["⚽", "כדורגל soccer ball"],
+    ["✈", "מטוס plane"], ["♞", "שחמט סוס chess knight"], ["♜", "שחמט צריח rook"],
+    ["⚙", "גלגל שיניים gear settings"], ["✚", "פלוס plus"], ["➤", "חץ arrow"],
+    ["☁", "ענן cloud"], ["❄", "שלג snow"], ["♨", "אש חם fire hot"],
+    ["⚓", "עוגן anchor"], ["✂", "מספריים scissors"], ["✎", "עיפרון pencil"],
+    ["⌂", "בית home house"], ["☎", "טלפון phone"], ["✉", "מכתב מייל mail"],
+    ["♛", "מלכה crown queen"], ["♚", "מלך king"], ["☮", "שלום peace"],
+    ["☯", "יין יאנג yin yang"], ["⚖", "מאזניים scale"], ["♻", "מחזור recycle"],
+    ["⚠", "אזהרה warning"], ["✔", "וי check"], ["✖", "איקס x"],
+    ["➕", "פלוס plus"], ["➖", "מינוס minus"], ["∞", "אינסוף infinity"],
+    ["♪", "תו music"], ["🎮", "משחק game controller"], ["🚀", "רקטה rocket"],
+    ["🐱", "חתול cat"], ["🐶", "כלב dog"], ["🦋", "פרפר butterfly"],
+  ];
+  function renderIcons(filter) {
+    const gridEl = $("iconGrid");
+    gridEl.innerHTML = "";
+    const q = (filter || "").trim().toLowerCase();
+    for (const [glyph, keywords] of ICON_LIBRARY) {
+      if (q && !keywords.toLowerCase().includes(q) && glyph !== q) continue;
+      const btn = document.createElement("button");
+      btn.textContent = glyph;
+      btn.title = keywords;
+      btn.addEventListener("click", () => {
+        addElement(makeElement("text", {
+          name: "אייקון " + glyph, text: glyph, color: "#334155", size: 16, y: 4,
+        }));
+      });
+      gridEl.appendChild(btn);
+    }
+    if (!gridEl.children.length) gridEl.innerHTML = "<p class='note'>לא נמצא אייקון.</p>";
   }
+  renderIcons("");
+  $("iconSearch").addEventListener("input", (e) => renderIcons(e.target.value));
   const bodyShapeRow = $("bodyShapeRow");
   for (const [shape, label] of BODY_SHAPES) {
     const btn = document.createElement("button");
@@ -1238,11 +1524,11 @@ if (typeof document !== "undefined") {
 
   // ----- icon rail / sections (desktop) -----
   const SECTIONS = [
-    ["shape", "⬟", "צורה"], ["text", "🔤", "טקסט"], ["body", "🧱", "גוף"],
-    ["texture", "🧶", "מרקם"], ["colors", "🎨", "צבעים"],
-    ["relief", "🏔️", "תבליט"], ["clicker", "🔘", "קליקר"],
-    ["keychain", "🔑", "מחזיק"], ["bottom", "⬇️", "תחתית"],
-    ["fit", "📐", "התאמה"], ["export", "⬇️", "הורדה"],
+    ["shape", "⬟", "צורה"], ["text", "T", "טקסט"], ["body", "▭", "גוף"],
+    ["texture", "≋", "מרקם"], ["colors", "◐", "צבעים"],
+    ["relief", "◭", "תבליט"], ["clicker", "◎", "קליקר"],
+    ["keychain", "⚿", "מחזיק"], ["bottom", "↓", "תחתית"],
+    ["fit", "⚖", "התאמה"], ["export", "⤓", "הורדה"],
   ];
   for (const [id, icon, label] of SECTIONS) {
     const btn = document.createElement("button");
@@ -1314,6 +1600,7 @@ if (typeof document !== "undefined") {
     e.target.value = "";
   });
   $("svgInput").addEventListener("change", (e) => {
+    state.art.maxColors = Number($("svgColors").value) || 4;
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
@@ -1334,32 +1621,280 @@ if (typeof document !== "undefined") {
       img.src = src;
     });
   });
-  $("modelInput").addEventListener("change", (e) => {
+  const modelState = { tris: null, name: "", scale: 100, rot: 0, x: 56, y: 0, cut: 100, hollow: false };
+  function applyImportedModel() {
+    if (!modelState.tris) return;
+    let min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
+    for (const t of modelState.tris) for (const p of t) p.forEach((v, i) => {
+      min[i] = Math.min(min[i], v); max[i] = Math.max(max[i], v);
+    });
+    const size = max.map((v, i) => v - min[i]);
+    const base = 42 / Math.max(...size, 1) * modelState.scale / 100;
+    const cx = (min[0] + max[0]) / 2, cy = (min[1] + max[1]) / 2;
+    const cutZ = min[2] + size[2] * modelState.cut / 100;
+    const rot = modelState.rot * Math.PI / 180;
+    const moved = [];
+    for (const t of modelState.tris) {
+      if (t.every((p) => p[2] > cutZ)) continue;
+      moved.push(t.map(([x, y, z]) => {
+        const lx = (x - cx) * base, ly = (y - cy) * base;
+        return [
+          lx * Math.cos(rot) - ly * Math.sin(rot) + modelState.x,
+          lx * Math.sin(rot) + ly * Math.cos(rot) + modelState.y,
+          (Math.min(z, cutZ) - min[2]) * base,
+        ];
+      }));
+    }
+    ui.importedModel = {
+      name: "imported",
+      color: modelState.hollow ? "#cbd5e1" : "#94a3c0",
+      triangles: moved,
+    };
+    $("modelInfo").textContent =
+      `${modelState.name}: ${modelState.tris.length} משולשים, ${size.map((v) => v.toFixed(1)).join("×")} מ"מ` +
+      (modelState.hollow ? " · חלול (תצוגה)" : " · מלא") +
+      ". מוצג ליד הקליקר להשוואה, לא חלק מההדפסה.";
+    ui.view3d = true;
+    render();
+  }
+  async function read3mf(buf) {
+    const dv = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    // find End of Central Directory
+    let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= 0; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return [];
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    for (let n = 0; n < count; n++) {
+      const method = dv.getUint16(off + 10, true);
+      const compSize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const commentLen = dv.getUint16(off + 32, true);
+      const localOff = dv.getUint32(off + 42, true);
+      const name = new TextDecoder().decode(bytes.slice(off + 46, off + 46 + nameLen));
+      if (/3dmodel\.model$/i.test(name)) {
+        const lNameLen = dv.getUint16(localOff + 26, true);
+        const lExtraLen = dv.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + lNameLen + lExtraLen;
+        const comp = bytes.slice(dataStart, dataStart + compSize);
+        let xml;
+        if (method === 0) xml = new TextDecoder().decode(comp);
+        else if (typeof DecompressionStream !== "undefined") {
+          const stream = new Blob([comp]).stream()
+            .pipeThrough(new DecompressionStream("deflate-raw"));
+          xml = await new Response(stream).text();
+        } else return [];
+        return parse3mfModelXml(xml);
+      }
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    return [];
+  }
+  $("modelInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    file.arrayBuffer().then((buf) => {
-      const tris = parseStl(buf);
-      if (!tris.length) { status("לא נמצאו משולשים בקובץ ה־STL."); return; }
-      let min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
-      for (const t of tris) for (const p of t) p.forEach((v, i) => {
-        min[i] = Math.min(min[i], v); max[i] = Math.max(max[i], v);
-      });
-      const size = max.map((v, i) => v - min[i]);
-      const scale = 42 / Math.max(...size, 1);
-      const cx = (min[0] + max[0]) / 2, cy = (min[1] + max[1]) / 2;
-      const moved = tris.map((t) => t.map(([x, y, z]) => [
-        (x - cx) * scale + state.body.width / 2 + 30,
-        (y - cy) * scale,
-        (z - min[2]) * scale,
-      ]));
-      ui.importedModel = { name: "imported", color: "#94a3c0", triangles: moved };
-      ui.view3d = true;
-      $("modelInfo").textContent =
-        `נטען ${file.name}: ${tris.length} משולשים, ${size.map((v) => v.toFixed(1)).join("×")} מ"מ. מוצג ליד הקליקר להשוואה, לא חלק מההדפסה.`;
-      render();
+    const buf = await file.arrayBuffer();
+    let tris = [];
+    if (/\.obj$/i.test(file.name)) tris = parseObj(new TextDecoder().decode(buf));
+    else if (/\.3mf$/i.test(file.name)) tris = await read3mf(buf);
+    else tris = parseStl(buf);
+    if (!tris.length) { status("לא נמצאו משולשים בקובץ המודל."); return; }
+    modelState.tris = tris;
+    modelState.name = file.name;
+    applyImportedModel();
+  });
+  document.querySelectorAll("[data-example-model]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.exampleModel;
+      const tris = [];
+      if (kind === "cube") MeshEngine.addBox(tris, -10, -10, 0, 20, 20, 20);
+      else if (kind === "heart") MeshEngine.addPrism(tris, heartPoints(34), 0, 10);
+      else MeshEngine.addPrism(tris, starPoints(18, 8), 0, 10);
+      modelState.tris = tris;
+      modelState.name = "דוגמה: " + kind;
+      applyImportedModel();
     });
   });
+  const bindModel = (id, key, labelId) => {
+    $(id).addEventListener("input", (e) => {
+      modelState[key] = Number(e.target.value);
+      if (labelId) $(labelId).textContent = e.target.value;
+      applyImportedModel();
+    });
+  };
+  bindModel("modelScale", "scale", "modelScaleLabel");
+  bindModel("modelRot", "rot", "modelRotLabel");
+  bindModel("modelCut", "cut", "modelCutLabel");
+  $("modelX").addEventListener("change", (e) => { modelState.x = Number(e.target.value) || 56; applyImportedModel(); });
+  $("modelY").addEventListener("change", (e) => { modelState.y = Number(e.target.value) || 0; applyImportedModel(); });
+  $("modelHollowToggle").addEventListener("click", (e) => {
+    modelState.hollow = !modelState.hollow;
+    e.target.classList.toggle("active", modelState.hollow);
+    applyImportedModel();
+  });
+
+  // ----- blocks pixel editor -----
+  const blocks = {
+    w: 24, h: 20, cells: new Array(24 * 20).fill(-1),
+    palette: [], tool: "draw", history: [], hIdx: -1,
+  };
+  function blocksColorIndex(hex) {
+    let i = blocks.palette.indexOf(hex);
+    if (i < 0) { blocks.palette.push(hex); i = blocks.palette.length - 1; }
+    return i;
+  }
+  function drawBlocks() {
+    const cv = $("blocksCanvas");
+    let ctx = null;
+    try { ctx = cv.getContext("2d"); } catch (e) { return; }
+    if (!ctx || typeof ctx.clearRect !== "function") return;
+    const cw = cv.width / blocks.w, ch = cv.height / blocks.h;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (let y = 0; y < blocks.h; y++) for (let x = 0; x < blocks.w; x++) {
+      const c = blocks.cells[y * blocks.w + x];
+      if (c < 0) continue;
+      ctx.fillStyle = blocks.palette[c];
+      ctx.fillRect(x * cw, y * ch, cw, ch);
+    }
+    ctx.strokeStyle = "rgba(120,130,150,.35)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= blocks.w; x++) {
+      ctx.beginPath(); ctx.moveTo(x * cw, 0); ctx.lineTo(x * cw, cv.height); ctx.stroke();
+    }
+    for (let y = 0; y <= blocks.h; y++) {
+      ctx.beginPath(); ctx.moveTo(0, y * ch); ctx.lineTo(cv.width, y * ch); ctx.stroke();
+    }
+  }
+  function blocksPush() {
+    blocks.history = blocks.history.slice(0, blocks.hIdx + 1);
+    blocks.history.push(JSON.stringify({ cells: blocks.cells, palette: blocks.palette }));
+    if (blocks.history.length > 40) blocks.history.shift();
+    blocks.hIdx = blocks.history.length - 1;
+  }
+  function blocksRestore(snap) {
+    const d = JSON.parse(snap);
+    blocks.cells = d.cells; blocks.palette = d.palette;
+    drawBlocks();
+  }
+  blocksPush(); drawBlocks();
+  document.querySelectorAll("#blocksTools button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      blocks.tool = btn.dataset.btool;
+      document.querySelectorAll("#blocksTools button").forEach((b) =>
+        b.classList.toggle("active", b === btn));
+    });
+  });
+  $("blocksUndo").addEventListener("click", () => {
+    if (blocks.hIdx > 0) { blocks.hIdx--; blocksRestore(blocks.history[blocks.hIdx]); }
+  });
+  $("blocksRedo").addEventListener("click", () => {
+    if (blocks.hIdx < blocks.history.length - 1) {
+      blocks.hIdx++; blocksRestore(blocks.history[blocks.hIdx]);
+    }
+  });
+  $("blocksClear").addEventListener("click", () => {
+    blocks.cells = new Array(blocks.w * blocks.h).fill(-1);
+    blocksPush(); drawBlocks();
+  });
+  $("blocksImportBtn").addEventListener("click", () => {
+    // import current artwork grid into the blocks editor
+    const src = grid;
+    blocks.palette = src.palette.slice();
+    blocks.cells = new Array(blocks.w * blocks.h).fill(-1);
+    for (let y = 0; y < blocks.h; y++) for (let x = 0; x < blocks.w; x++) {
+      const sx = Math.floor(x * src.w / blocks.w);
+      const sy = Math.floor(y * src.h / blocks.h);
+      blocks.cells[y * blocks.w + x] = src.cells[sy * src.w + sx];
+    }
+    blocksPush(); drawBlocks();
+    status("הציור הנוכחי יובא לבלוקים ✓");
+  });
+  $("blocksApplyBtn").addEventListener("click", () => {
+    if (!blocks.cells.some((c) => c >= 0)) { status("ציירו משהו בבלוקים קודם."); return; }
+    addElement(makeElement("blocks", {
+      name: "בלוקים",
+      size: Math.min(state.body.width, state.body.depth) * 0.8, y: 2,
+      blocks: { w: blocks.w, h: blocks.h, cells: blocks.cells.slice(), palette: blocks.palette.slice() },
+    }));
+    status("הבלוקים נוספו לקליקר ✓");
+  });
+  (() => {
+    const cv = $("blocksCanvas");
+    let drawing = null;
+    const cellAt = (e) => {
+      const rect = cv.getBoundingClientRect();
+      return {
+        x: clamp(Math.floor((e.clientX - rect.left) / rect.width * blocks.w), 0, blocks.w - 1),
+        y: clamp(Math.floor((e.clientY - rect.top) / rect.height * blocks.h), 0, blocks.h - 1),
+      };
+    };
+    const paint = (x, y, value) => { blocks.cells[y * blocks.w + x] = value; };
+    const line = (a, b, value) => {
+      const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y), 1);
+      for (let i = 0; i <= steps; i++) {
+        paint(Math.round(a.x + (b.x - a.x) * i / steps),
+          Math.round(a.y + (b.y - a.y) * i / steps), value);
+      }
+    };
+    cv.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      const p = cellAt(e);
+      const value = blocks.tool === "erase" ? -1 : blocksColorIndex($("blocksColor").value);
+      drawing = { start: p, value, snapshot: blocks.cells.slice() };
+      if (blocks.tool === "draw" || blocks.tool === "erase") paint(p.x, p.y, value);
+      else if (blocks.tool === "bucket") {
+        const target = blocks.cells[p.y * blocks.w + p.x];
+        const queue = [p];
+        while (queue.length) {
+          const q = queue.pop();
+          if (q.x < 0 || q.y < 0 || q.x >= blocks.w || q.y >= blocks.h) continue;
+          if (blocks.cells[q.y * blocks.w + q.x] !== target) continue;
+          blocks.cells[q.y * blocks.w + q.x] = value;
+          queue.push({ x: q.x + 1, y: q.y }, { x: q.x - 1, y: q.y },
+            { x: q.x, y: q.y + 1 }, { x: q.x, y: q.y - 1 });
+        }
+      }
+      drawBlocks();
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = cellAt(e);
+      if (blocks.tool === "draw" || blocks.tool === "erase") {
+        line(drawing.last || drawing.start, p, drawing.value);
+        drawing.last = p;
+      } else if (["line", "rect", "ellipse", "select"].includes(blocks.tool)) {
+        blocks.cells = drawing.snapshot.slice();
+        const a = drawing.start;
+        if (blocks.tool === "line") line(a, p, drawing.value);
+        else if (blocks.tool === "rect" || blocks.tool === "select") {
+          for (let y = Math.min(a.y, p.y); y <= Math.max(a.y, p.y); y++)
+            for (let x = Math.min(a.x, p.x); x <= Math.max(a.x, p.x); x++)
+              if (blocks.tool === "rect" || x === a.x || x === p.x || y === a.y || y === p.y)
+                paint(x, y, drawing.value);
+        } else if (blocks.tool === "ellipse") {
+          const cx = (a.x + p.x) / 2, cy = (a.y + p.y) / 2;
+          const rx = Math.max(0.5, Math.abs(p.x - a.x) / 2);
+          const ry = Math.max(0.5, Math.abs(p.y - a.y) / 2);
+          for (let y = 0; y < blocks.h; y++) for (let x = 0; x < blocks.w; x++)
+            if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) paint(x, y, drawing.value);
+        }
+      }
+      drawBlocks();
+    });
+    const endBlocks = () => {
+      if (drawing) { blocksPush(); drawing = null; }
+    };
+    cv.addEventListener("pointerup", endBlocks);
+    cv.addEventListener("pointercancel", endBlocks);
+  })();
+
   const stage = $("stage");
   stage.addEventListener("dragover", (e) => e.preventDefault());
   stage.addEventListener("drop", (e) => {
@@ -1471,6 +2006,88 @@ if (typeof document !== "undefined") {
   $("bodyColor").addEventListener("change", () => commit());
   $("capColor").addEventListener("input", (e) => { state.body.capColor = e.target.value; render(); });
   $("capColor").addEventListener("change", () => commit());
+
+  // ----- v7 controls -----
+  bindRange("hueRange", (v) => { state.art.hue = v; });
+  bindRange("gammaRange", (v) => { state.art.gamma = v; });
+  bindRange("marginRange", (v) => { state.art.margin = v; });
+  bindRange("textureStrength", (v) => { state.body.texture.strength = v; });
+  bindRange("rimRange", (v) => { state.body.rimHeight = v; });
+  bindRange("socketRotRange", (v) => { state.body.socketRotation = v; });
+  bindRange("keychainSize", (v) => { state.body.keychainSize = v; });
+  $("holesToggle").addEventListener("click", () => { state.art.fillHoles = !state.art.fillHoles; commit(); });
+  $("bridgeToggle").addEventListener("click", () => { state.art.bridge = !state.art.bridge; commit(); });
+  $("cutArtToggle").addEventListener("click", () => { state.art.cutToShape = !state.art.cutToShape; commit(); });
+  $("hollowToggle").addEventListener("click", () => { state.body.hollow = !state.body.hollow; commit(); });
+  $("mirrorArtBtn").addEventListener("click", () => {
+    state.elements.forEach((el) => { el.x = -el.x; el.flipX = !el.flipX; });
+    commit();
+  });
+  $("switchType").addEventListener("change", (e) => {
+    state.body.switchType = e.target.value;
+    state.body.socketSize = e.target.value === "mxplus" ? 14.6
+      : e.target.value === "low" ? 13.8 : 14;
+    commit();
+  });
+  $("keychainStyle").addEventListener("change", (e) => {
+    state.body.keychainStyle = e.target.value; commit();
+  });
+  $("bottomLogoInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { state.body.bottomLogo = reader.result; commit(); };
+    reader.readAsDataURL(file);
+  });
+  // filament palette quick-pick for body color
+  for (const hex of FILAMENT_COLORS) {
+    const btn = document.createElement("button");
+    btn.title = hex;
+    btn.style.cssText = `background:${hex};width:30px;height:30px;min-height:30px;padding:0;border-radius:6px`;
+    btn.addEventListener("click", () => { state.body.color = hex; commit(); });
+    $("bodyPalette").appendChild(btn);
+  }
+  // text advanced wiring
+  $("elAlign").addEventListener("change", selProp((sel, e) => { sel.align = e.target.value; }, true));
+  const bindElRange = (id, key) => {
+    $(id).addEventListener("input", selProp((sel, e) => { sel[key] = Number(e.target.value); }));
+    $(id).addEventListener("change", () => commit());
+  };
+  bindElRange("elLineSpacing", "lineSpacing");
+  bindElRange("elLetterSpacing", "letterSpacing");
+  bindElRange("elCurve", "curve");
+  $("elWeightToggle").addEventListener("click", selProp((sel) => { sel.weight = sel.weight === false; }, true));
+  $("elItalicToggle").addEventListener("click", selProp((sel) => { sel.italic = !sel.italic; }, true));
+  $("elOutlineToggle").addEventListener("click", selProp((sel) => { sel.outline = !sel.outline; }, true));
+
+  // theme / settings / help
+  function setTheme(dark) {
+    document.body.dataset.theme = dark ? "dark" : "";
+    $("themeBtn").textContent = dark ? "בהיר" : "כהה";
+    try { localStorage.setItem("clicker-theme", dark ? "dark" : "light"); } catch (e) {}
+  }
+  try { setTheme(localStorage.getItem("clicker-theme") === "dark"); } catch (e) {}
+  $("themeBtn").addEventListener("click", () =>
+    setTheme(document.body.dataset.theme !== "dark"));
+  $("settingsThemeBtn").addEventListener("click", () =>
+    setTheme(document.body.dataset.theme !== "dark"));
+  $("settingsBtn").addEventListener("click", () => $("settingsDialog").showModal());
+  $("settingsClose").addEventListener("click", () => $("settingsDialog").close());
+  $("helpBtn").addEventListener("click", () => $("helpDialog").showModal());
+  $("helpClose").addEventListener("click", () => $("helpDialog").close());
+  $("settingsPlate").addEventListener("change", (e) => {
+    ui.plate = Number(e.target.value);
+    $("plateSelect").value = e.target.value;
+    render();
+  });
+  $("resetDesignBtn").addEventListener("click", () => {
+    state = defaultState();
+    imageCache.clear();
+    $("settingsDialog").close();
+    commit();
+    status("העיצוב אופס.");
+  });
 
   // ----- view controls -----
   $("view2dBtn").addEventListener("click", () => { ui.view3d = false; render(); });
