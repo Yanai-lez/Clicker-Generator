@@ -130,7 +130,7 @@ function rayRadius(pts, a) {
   }
   return best;
 }
-function angleSet(polys, extra = 96) {
+function angleSet(polys, extra = 240) {
   const list = [];
   for (const p of polys) for (const [x, y] of p) list.push((Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2));
   for (let i = 0; i < extra; i++) list.push(i / extra * Math.PI * 2);

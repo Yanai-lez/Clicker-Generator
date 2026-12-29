@@ -22,7 +22,7 @@
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 26;
+window.APP_VERSION = 27;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -54,7 +54,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <span class="brand-mark" aria-hidden="true">C</span>
     <div>
       <h1>Clicker Generator</h1>
-      <p>Design, move, print · <span class="version-badge">version 26</span></p>
+      <p>Design, move, print · <span class="version-badge">version 27</span></p>
     </div>
   </div>
   <button id="installBtn" class="primary" hidden>Install app</button>
@@ -522,7 +522,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </ul>
   <button id="helpClose" class="primary big">Got it</button>
 </dialog>
-<footer>Built by Yanai · version 26</footer>
+<footer>Built by Yanai · version 27</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="mesh.js?v=24"></script>
 <script src="preview3d.js?v=24"></script>
