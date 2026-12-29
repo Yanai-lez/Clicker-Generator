@@ -49,6 +49,26 @@ function quantize(pixels, colorCount) {
       return s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : c;
     });
   }
+  // merge shades that are visually the same color (anti-aliasing and
+  // light/dark variants of one tone), so a logo keeps its clean regions
+  const MERGE_DIST2 = 46 * 46;
+  for (let guard = 0; guard < 64; guard++) {
+    const counts = centers.map(() => 0);
+    assign.forEach((a) => { if (a >= 0) counts[a]++; });
+    let pair = null;
+    for (let i = 0; i < centers.length && !pair; i++) {
+      if (!counts[i]) continue;
+      for (let j = i + 1; j < centers.length; j++) {
+        if (!counts[j]) continue;
+        const d = (centers[i][0] - centers[j][0]) ** 2 + (centers[i][1] - centers[j][1]) ** 2 + (centers[i][2] - centers[j][2]) ** 2;
+        if (d < MERGE_DIST2) { pair = [i, j]; break; }
+      }
+    }
+    if (!pair) break;
+    const [keep, drop] = counts[pair[0]] >= counts[pair[1]] ? pair : [pair[1], pair[0]];
+    assign = assign.map((a) => (a === drop ? keep : a));
+    counts[keep] += counts[drop]; counts[drop] = 0;
+  }
   const used = [...new Set(assign.filter((a) => a >= 0))].sort((a, b) => a - b);
   const remap = new Map(used.map((old, i) => [old, i]));
   return {
@@ -58,6 +78,31 @@ function quantize(pixels, colorCount) {
 }
 // absorb tiny color islands (photo noise) into their most common neighbour
 // readable layer name from a file name; camera/app names become "Image"
+// crop to the bounding box of visible, non-white pixels
+function trimImage(img) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    const visible = data[i + 3] > 40 && (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245);
+    if (!visible) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return { src: img.src, aspect: w / Math.max(1, h) };
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02) + 1;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const out = document.createElement("canvas");
+  out.width = cw; out.height = ch;
+  out.getContext("2d").drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+  return { src: out.toDataURL("image/png"), aspect: cw / ch };
+}
 function cleanLayerName(fileName, fallback) {
   const base = String(fileName || "").replace(/\.[^.]+$/, "").trim();
   if (!base || /^[\d\s_-]+$/.test(base) || /^(image|img|screenshot|photo|dsc|pxl)/i.test(base)) return fallback;
@@ -1712,13 +1757,18 @@ if (typeof document !== "undefined") {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
+        // crop empty margins so the artwork fills the space it is given
+        const trimmed = trimImage(img);
         const el = makeElement("image", {
           name: cleanLayerName(file.name, "Image"),
-          src: reader.result,
-          aspect: img.naturalWidth / Math.max(1, img.naturalHeight),
+          src: trimmed.src,
+          aspect: trimmed.aspect,
           size: Math.min(state.body.width, state.body.depth) * 0.78, y: 2,
         });
-        imageCache.set(el.id, img);
+        const trimmedImg = new Image();
+        trimmedImg.onload = () => { if (typeof render === "function") render(); };
+        trimmedImg.src = trimmed.src;
+        imageCache.set(el.id, trimmedImg);
         if (!state.customized) {
           state.elements = [el];
           state.selectedId = el.id;
