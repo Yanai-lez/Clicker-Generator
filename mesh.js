@@ -407,7 +407,7 @@ function colorMeshes(grid, width, depth, zFor, offsetX, mirror) {
   }
   const map = ([x, y]) => [(mirror ? width / 2 - x * cw : -width / 2 + x * cw) + offsetX, depth / 2 - y * ch];
   const orient = (loop, sign) => (Math.sign(signedArea(loop)) === sign ? loop : loop.slice().reverse());
-  for (const region of traceRegions(cells, w, h, grid.sharp ? 0 : undefined)) {
+  for (const region of traceRegions(cells, w, h)) {
     const outer = orient(region.outer.map(map), 1);
     const holes = region.holes.map((l) => orient(l.map(map), -1));
     const [z0, z1] = zFor(region.color);
