@@ -533,7 +533,7 @@ function defaultState() {
       texture: { type: "none", color: "#dbeafe", gap: 6, strength: 80 },
     },
     art: {
-      resolution: 96, maxColors: 6, brightness: 0, contrast: 0,
+      resolution: 120, maxColors: 6, brightness: 0, contrast: 0,
       bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
       rotation: 0, hue: 0, gamma: 1, margin: 1,
       fillHoles: false, bridge: false, cutToShape: true,
@@ -1073,7 +1073,7 @@ if (typeof document !== "undefined") {
         const al = data[j + 3] / 255;
         cov += al; r += data[j] * al; g += data[j + 1] * al; bl += data[j + 2] * al;
       }
-      if (cov / (SS * SS) < 0.3) { pixels.push(null); continue; }
+      if (cov / (SS * SS) < 0.45) { pixels.push(null); continue; }
       pixels.push(adjustPixel(r / cov, g / cov, bl / cov,
         a.brightness, a.contrast, a.hue, a.gamma));
     }
@@ -1085,7 +1085,9 @@ if (typeof document !== "undefined") {
       ? removeSpecks(smoothCells(q.cells, w, h), w, h, 6) : q.cells;
     if (a.fillHoles) cells = fillHoles(cells, w, h);
     if (a.bridge) cells = fixBridges(cells, w, h);
-    return clipGrid({ w, h, cells, palette }, b, a);
+    const grid = clipGrid({ w, h, cells, palette }, b, a);
+    grid.sharp = hasText;
+    return grid;
   }
 
   // ----- editor SVG -----

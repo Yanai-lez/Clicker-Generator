@@ -204,12 +204,12 @@ function fixDiagonals(cellsIn, w, h) {
 // returns [{color, outer:[[x,y]], holes:[[[x,y]]]}] in cell units, y down.
 // Boundaries are smoothed once on the shared vertex graph, so neighbouring
 // colors keep exactly the same edge (no gaps, no overlaps).
-function traceRegions(cellsIn, w, h) {
+function traceRegions(cellsIn, w, h, maxIters) {
   // smoothing can move a boundary across a neighbouring cell on tight
   // staircases, so each attempt is checked cell by cell and falls back to
   // less smoothing (0 = exact pixel edges, always correct)
   const cells = fixDiagonals(cellsIn, w, h);
-  for (const iters of [2, 1, 0]) {
+  for (const iters of (maxIters === 0 ? [0] : [2, 1, 0])) {
     const regions = traceRegionsOnce(cells, w, h, iters);
     if (regionsMatchCells(regions, cells, w, h)) return regions;
   }
@@ -407,7 +407,7 @@ function colorMeshes(grid, width, depth, zFor, offsetX, mirror) {
   }
   const map = ([x, y]) => [(mirror ? width / 2 - x * cw : -width / 2 + x * cw) + offsetX, depth / 2 - y * ch];
   const orient = (loop, sign) => (Math.sign(signedArea(loop)) === sign ? loop : loop.slice().reverse());
-  for (const region of traceRegions(cells, w, h)) {
+  for (const region of traceRegions(cells, w, h, grid.sharp ? 0 : undefined)) {
     const outer = orient(region.outer.map(map), 1);
     const holes = region.holes.map((l) => orient(l.map(map), -1));
     const [z0, z1] = zFor(region.color);
