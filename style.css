@@ -172,3 +172,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .controls-panel .card label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .controls-panel .card label input[type="range"] { flex: 1; }
 .controls-panel .card .note:first-of-type { margin-top: 10px; }
+
+/* ---------- v32 step 3: right panel ---------- */
+.layers-panel .card > h2, .layers-panel h2 { font-size: 13px; }
+.layers-panel .layer { padding: 7px 8px; }
+.layers-panel .note { margin-top: 6px; }
+.layers-panel button.big { margin-top: 6px; }
+#importTabs button, .import-tabs button { min-height: 30px; }
