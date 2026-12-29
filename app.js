@@ -443,7 +443,7 @@ function makeElement(type, props) {
 }
 function defaultState() {
   const heart = makeElement("shape", {
-    name: "Heart", shape: "heart", color: "#e63946", size: 25, y: 7.5,
+    name: "Heart", shape: "heart", color: "#e63946", size: 20, y: 15.5,
   });
   const text = makeElement("text", {
     name: "Text", text: "Yanai", color: "#1d4ed8", size: 10.5, y: -13.5,

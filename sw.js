@@ -2,14 +2,14 @@
 // - Navigations, index, version.json, manifest: NETWORK-FIRST so a
 //   new deploy is picked up immediately; cache is offline fallback
 //   only. Keeps the in-page version auto-update working.
-// - Versioned assets (?v=15): CACHE-FIRST; the query changes every
+// - Versioned assets (?v=16): CACHE-FIRST; the query changes every
 //   release so a cached copy can never be stale for its URL.
 // - Other same-origin GETs: stale-while-revalidate.
 // Bump CACHE every release; old caches deleted on activate.
 "use strict";
-var CACHE = "clicker-generator-v15";
-var CORE = ["./", "./index.html", "./style.css?v=15", "./mesh.js?v=15",
-  "./preview3d.js?v=15", "./app.js?v=15", "./manifest.webmanifest",
+var CACHE = "clicker-generator-v16";
+var CORE = ["./", "./index.html", "./style.css?v=16", "./mesh.js?v=16",
+  "./preview3d.js?v=16", "./app.js?v=16", "./manifest.webmanifest",
   "./icons/icon-192.svg", "./icons/icon-512.svg"];
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE)
