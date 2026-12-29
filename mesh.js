@@ -103,7 +103,7 @@ function mergeRects(cells, w, h, color) {
   return rects;
 }
 
-function roundedRectPoints(w, d, r, seg = 5) {
+function roundedRectPoints(w, d, r, seg = 18) {
   const pts = [];
   const corners = [[w / 2 - r, d / 2 - r, 0], [-w / 2 + r, d / 2 - r, 90],
     [-w / 2 + r, -d / 2 + r, 180], [w / 2 - r, -d / 2 + r, 270]];
