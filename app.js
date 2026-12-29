@@ -319,10 +319,7 @@ const PRESETS = {
     ".XX......", "..XX.....", "...XXXX..", "........."] },
 };
 const PRESET_CATEGORIES = {
-  "All": null,
-  "Holidays": ["snowflake", "pumpkin", "tree", "egg", "dreidel", "crown"],
-  "Cute": ["heart", "smiley", "cat", "flower", "ghost", "mushroom", "paw", "butterfly"],
-  "Symbols": ["star", "bolt", "note", "dice", "rocket", "soccer", "sun", "moon"],
+  "Symbols": ["star", "bolt", "crown", "soccer", "sun", "moon", "note", "dice"],
 };
 function presetCharIndex(ch) { return ch === "o" ? 1 : ch === "b" ? 2 : 0; }
 function presetGrid(name, targetW) {
@@ -347,6 +344,12 @@ const BODY_SHAPES = [
   ["octagon", "Octagon"], ["drop", "Drop"], ["flower", "Flower"],
 ];
 const SHAPES = BODY_SHAPES.map(([s]) => s).filter((s) => s !== "rounded" && s !== "outline");
+// Only the useful body shapes are offered; the rest stay supported for
+// saved designs but are not shown (too many near-duplicates).
+const BODY_SHAPE_CHOICES = BODY_SHAPES.filter(([s]) =>
+  ["rounded", "square", "circle", "oval", "rectangle", "hexagon"].includes(s));
+const ELEMENT_SHAPE_CHOICES = BODY_SHAPES.filter(([s]) =>
+  ["circle", "square", "rectangle", "heart", "star", "hexagon", "triangle", "diamond"].includes(s));
 const FONTS = {
   bold: { css: "bold Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
   rounded: { css: "bold 'Arial Rounded MT Bold', Arial, sans-serif", scad: "Liberation Sans:style=Bold" },
@@ -779,12 +782,11 @@ if (typeof document !== "undefined") {
   let state = defaultState();
   const ui = { view3d: true, zoom: 1, grid: false, snap: true,
     section: "shape", plate: 256, exploded: false, showSwitch: false,
-    cut: false, importedModel: null, category: "All" };
+    cut: false, importedModel: null, category: "Symbols" };
   const imageCache = new Map(); // element id -> HTMLImageElement
   let grid = { w: 1, h: 1, cells: [-1], palette: [] };
   let bottomGrid = null;
-  let history = [], historyIdx = -1, iconCycle = 0;
-  const ICONS = ["★", "♥", "⚡", "☀", "☾", "✿", "♫", "⚽", "✈", "♞"];
+  let history = [], historyIdx = -1;
 
   // ----- load: share hash > autosave > default -----
   try {
@@ -1626,42 +1628,22 @@ if (typeof document !== "undefined") {
     btn.addEventListener("click", () => loadPreset(name));
     return btn;
   }
-  const presetRow = $("presetRow");
-  Object.keys(PRESETS).slice(0, 12).forEach((name) =>
-    presetRow.appendChild(presetButton(name, false)));
   function renderSeasonal() {
     const gridEl = $("seasonalGrid");
     gridEl.innerHTML = "";
     const names = PRESET_CATEGORIES[ui.category] || Object.keys(PRESETS);
     names.forEach((name) => gridEl.appendChild(presetButton(name, true)));
-    document.querySelectorAll("#categoryRow button").forEach((b) =>
-      b.classList.toggle("active", b.dataset.category === ui.category));
   }
-  for (const cat of Object.keys(PRESET_CATEGORIES)) {
-    const btn = document.createElement("button");
-    btn.textContent = cat;
-    btn.dataset.category = cat;
-    btn.addEventListener("click", () => { ui.category = cat; renderSeasonal(); });
-    $("categoryRow").appendChild(btn);
-  }
-  Object.keys(PRESETS).forEach((name) =>
-    $("blocksGrid").appendChild(presetButton(name, true)));
   renderSeasonal();
   const ICON_LIBRARY = [
     ["★", "star"], ["♥", "heart love"], ["⚡", "bolt lightning"],
-    ["☀", "sun"], ["☾", "moon"], ["✿", "flower"],
-    ["♫", "music note"], ["⚽", "soccer ball"],
-    ["✈", "plane"], ["♞", "chess knight"], ["♜", "chess rook"],
+    ["☀", "sun"], ["☾", "moon"], ["♫", "music note"],
+    ["⚽", "soccer ball"], ["✈", "plane"], ["♞", "chess knight"],
     ["⚙", "gear settings"], ["✚", "plus"], ["➤", "arrow"],
-    ["☁", "cloud"], ["❄", "snow"], ["♨", "fire hot"],
-    ["⚓", "anchor"], ["✂", "scissors"], ["✎", "pencil"],
-    ["⌂", "home house"], ["☎", "phone"], ["✉", "mail"],
-    ["♛", "queen crown"], ["♚", "king"], ["☮", "peace"],
-    ["☯", "yin yang"], ["⚖", "scale"], ["♻", "recycle"],
-    ["⚠", "warning"], ["✔", "check"], ["✖", "x"],
-    ["➕", "plus"], ["➖", "minus"], ["∞", "infinity"],
-    ["♪", "music"], ["♟", "chess pawn"], ["✦", "sparkle"],
-    ["❀", "flower"], ["☼", "sun"], ["♡", "heart"],
+    ["❄", "snow"], ["⚓", "anchor"], ["✂", "scissors"],
+    ["⌂", "home house"], ["✉", "mail"], ["♛", "queen crown"],
+    ["☮", "peace"], ["☯", "yin yang"], ["♻", "recycle"],
+    ["✔", "check"], ["✖", "x"], ["∞", "infinity"],
   ];
   function renderIcons(filter) {
     const gridEl = $("iconGrid");
@@ -1684,7 +1666,7 @@ if (typeof document !== "undefined") {
   renderIcons("");
   $("iconSearch").addEventListener("input", (e) => renderIcons(e.target.value));
   const bodyShapeRow = $("bodyShapeRow");
-  for (const [shape, label] of BODY_SHAPES) {
+  for (const [shape, label] of BODY_SHAPE_CHOICES) {
     const btn = document.createElement("button");
     btn.textContent = label;
     btn.dataset.bodyShape = shape;
@@ -1696,7 +1678,7 @@ if (typeof document !== "undefined") {
     bodyShapeRow.appendChild(btn);
   }
   const elShapeSel = $("elShape");
-  for (const [shape, label] of BODY_SHAPES.filter(([s]) => s !== "rounded")) {
+  for (const [shape, label] of ELEMENT_SHAPE_CHOICES) {
     const opt = document.createElement("option");
     opt.value = shape; opt.textContent = label;
     elShapeSel.appendChild(opt);
@@ -1742,13 +1724,6 @@ if (typeof document !== "undefined") {
         panel.hidden = panel.dataset.importPanel !== btn.dataset.import;
       });
     });
-  });
-  $("importTextBtn").addEventListener("click", () => {
-    const txt = $("importText").value.trim() || "My text";
-    addElement(makeElement("text", {
-      name: "Text: " + txt.slice(0, 12), text: txt,
-      color: "#2563eb", size: 11, y: -10,
-    }));
   });
 
   function resetToDefault() {
@@ -2115,12 +2090,6 @@ if (typeof document !== "undefined") {
       name: "Shape", shape: "star", color: "#ffb020", size: 20, y: 4,
     }));
   });
-  $("addIconBtn").addEventListener("click", () => {
-    const glyph = ICONS[iconCycle++ % ICONS.length];
-    addElement(makeElement("text", {
-      name: "Icon " + glyph, text: glyph, color: "#8b5cf6", size: 16, y: 4,
-    }));
-  });
 
   // ----- element property controls -----
   const selProp = (fn, commitAfter) => (e) => {
@@ -2285,13 +2254,6 @@ if (typeof document !== "undefined") {
     ui.plate = Number(e.target.value);
     $("plateSelect").value = e.target.value;
     render();
-  });
-  $("resetDesignBtn").addEventListener("click", () => {
-    state = defaultState();
-    imageCache.clear();
-    $("settingsDialog").close();
-    commit();
-    status("Design reset.");
   });
 
   // ----- view controls -----

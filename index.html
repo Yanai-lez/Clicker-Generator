@@ -88,8 +88,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <label class="upload phone-only">Upload image or logo
         <input id="imageInputPhone" type="file" accept="image/*" hidden>
       </label>
-      <h3>Quick start</h3>
-      <div class="row" id="presetRow"></div>
       <h3 class="desktop-only">Body shape</h3>
       <div class="row desktop-only" id="bodyShapeRow"></div>
       <label class="desktop-only" id="polygonSidesWrap" hidden>Polygon sides: <span id="polygonSidesLabel"></span>
@@ -111,7 +109,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <div class="row">
         <button id="addTextBtn">Add text</button>
         <button id="addShapeBtn">Add shape</button>
-        <button id="addIconBtn">Add icon</button>
       </div>
       <p class="note" id="noSelectionNote">Click an element in the view to move, resize and rotate it. You can also drag it directly.</p>
       <div id="elementProps" hidden>
@@ -388,7 +385,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
         <button data-import="image" class="active">Image</button>
         <button data-import="svg">SVG</button>
         <button data-import="icon">Icon</button>
-        <button data-import="text">Text</button>
         <button data-import="blocks">Blocks</button>
         <button data-import="model">3D model</button>
       </div>
@@ -397,8 +393,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
           <input id="imageInput" type="file" accept="image/*" hidden>
         </label>
         <p class="note">Or drag an image into the view. Light background is removed based on color sensitivity.</p>
-        <h3>Ready-made designs</h3>
-        <div class="row" id="categoryRow"></div>
+        <h3>Symbols</h3>
         <div class="preset-grid" id="seasonalGrid"></div>
       </div>
       <div data-import-panel="svg" hidden>
@@ -419,14 +414,8 @@ window.versionDecision = function (running, remote, alreadyTried) {
         </label>
         <div class="icon-grid" id="iconGrid"></div>
       </div>
-      <div data-import-panel="text" hidden>
-        <label>New text
-          <input id="importText" type="text" maxlength="24" placeholder="Type something">
-        </label>
-        <button id="importTextBtn" class="primary big">Add text</button>
-      </div>
       <div data-import-panel="blocks" hidden>
-        <p class="note">Draw with blocks, or pick a ready-made design:</p>
+        <p class="note">Draw your own design with blocks:</p>
         <canvas id="blocksCanvas" width="264" height="220"></canvas>
         <div class="row" id="blocksTools">
           <button data-btool="draw" class="active">Draw</button>
@@ -445,7 +434,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
         </div>
         <button id="blocksImportBtn" class="secondary big">Import current artwork as blocks</button>
         <button id="blocksApplyBtn" class="primary big">Add blocks to clicker</button>
-        <div class="preset-grid" id="blocksGrid"></div>
       </div>
       <div data-import-panel="model" hidden>
         <label class="upload">Upload STL / OBJ / 3MF model
@@ -454,8 +442,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
         <p class="note" id="modelInfo">The model is shown in the 3D view next to the clicker for size comparison. It is not part of the print file.</p>
         <div class="row">
           <button data-example-model="cube">Sample cube</button>
-          <button data-example-model="heart">Sample heart</button>
-          <button data-example-model="star">Sample star</button>
         </div>
         <h3>Model: size & position</h3>
         <label>Scale: <span id="modelScaleLabel"></span>%
@@ -504,7 +490,6 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </label>
   <div class="row">
     <button id="settingsThemeBtn">Toggle dark/light mode</button>
-    <button id="resetDesignBtn" class="danger">Reset design</button>
   </div>
   <p class="note">The design is saved automatically in the browser. Reset deletes the current design.</p>
   <button id="settingsClose" class="primary big">Close</button>
