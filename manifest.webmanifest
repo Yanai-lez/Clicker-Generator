@@ -1,1 +1,34 @@
-{"background_color": "#eff4ff", "description": "Design a multicolor clicker from an image, logo, text and shapes, and download a file for 3D printing", "dir": "ltr", "display": "standalone", "icons": [{"purpose": "any", "sizes": "192x192", "src": "icons/icon-192.svg", "type": "image/svg+xml"}, {"purpose": "any", "sizes": "512x512", "src": "icons/icon-512.svg", "type": "image/svg+xml"}, {"purpose": "maskable", "sizes": "512x512", "src": "icons/icon-maskable-512.svg", "type": "image/svg+xml"}], "id": "/Clicker-Generator/", "lang": "en", "name": "Clicker Generator", "orientation": "any", "scope": "/Clicker-Generator/", "short_name": "Clicker", "start_url": "/Clicker-Generator/", "theme_color": "#2563eb"}
+{
+  "background_color": "#eff4ff",
+  "description": "Design a multicolor clicker from an image, logo, text and shapes, and download a file for 3D printing",
+  "dir": "ltr",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icons/icon-192.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icons/icon-512.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icons/icon-maskable-512.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "/Clicker-Generator/",
+  "lang": "en",
+  "name": "Clicker Generator",
+  "orientation": "any",
+  "scope": "/Clicker-Generator/",
+  "short_name": "Clicker",
+  "start_url": "/Clicker-Generator/",
+  "theme_color": "#2563eb"
+}
