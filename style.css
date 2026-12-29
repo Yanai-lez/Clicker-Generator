@@ -155,3 +155,13 @@ footer { display: none; }
 #presetRow { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 #presetRow button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; justify-content: flex-start; font-size: 12.5px; }
 #presetRow button img, #presetRow button svg { flex: none; }
+
+/* ---------- v32 shell pass: spacing, hierarchy, and calmer chrome ---------- */
+.topbar { box-shadow: 0 1px 0 var(--line); }
+.brand h1 { letter-spacing: .1px; }
+.card > h2 { color: var(--ink); letter-spacing: .2px; }
+.card h3 { text-transform: none; }
+.rail button span { font-weight: 500; }
+.preview-toolbar { gap: 6px; }
+.stage-status, .preview-foot { letter-spacing: .1px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
