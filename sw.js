@@ -7,7 +7,7 @@
 // - Other same-origin GETs: stale-while-revalidate.
 // Bump CACHE every release; old caches deleted on activate.
 "use strict";
-var CACHE = "clicker-generator-v13";
+var CACHE = "clicker-generator-v15";
 var CORE = ["./", "./index.html", "./style.css?v=15", "./mesh.js?v=15",
   "./preview3d.js?v=15", "./app.js?v=15", "./manifest.webmanifest",
   "./icons/icon-192.svg", "./icons/icon-512.svg"];
