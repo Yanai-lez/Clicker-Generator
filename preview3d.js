@@ -8,10 +8,10 @@
   let plateGroup = null, plateSize = 256, cutOpen = false, extraObjects = [];
   let shadowPlane = null, keyLight = null;
   // current + goal camera state for smooth damping
-  const cam = { theta: 1.22, phi: 0.82, dist: 190 };
-  const goal = { theta: 1.22, phi: 0.82, dist: 190 };
+  const cam = { theta: 1.571, phi: 0.9, dist: 190 };
+  const goal = { theta: 1.571, phi: 0.9, dist: 190 };
   let fitDist = 190, target = null, goalTarget = null;
-  const HOME = { theta: 1.22, phi: 0.82 };
+  const HOME = { theta: 1.571, phi: 0.9 };
 
   function init(canvas) {
     if (ready || failed) return ready;
@@ -91,9 +91,9 @@
       if (pointers.size === 1) {
         if (prev.btn === 2) pan(dx, dy);
         else {
-          goal.theta -= dx * 0.008;
+          goal.theta += dx * 0.008;
           goal.phi = Math.min(2.75, Math.max(0.18, goal.phi - dy * 0.008));
-          velT = -dx * 0.008; velP = -dy * 0.008;
+          velT = dx * 0.008; velP = -dy * 0.008;
         }
       } else if (pointers.size === 2) {
         const pts = [...pointers.values()];
