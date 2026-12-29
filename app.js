@@ -1740,6 +1740,7 @@ if (typeof document !== "undefined") {
   });
 
   function resetToDefault() {
+    if (state.elements.length && !window.confirm("Reset the design to the default? Your current layers will be removed (Undo can bring them back).")) return;
     state = defaultState();
     imageCache.clear();
     try { localStorage.removeItem("clicker-generator-v5"); } catch (e) {}
