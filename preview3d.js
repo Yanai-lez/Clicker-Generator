@@ -91,9 +91,9 @@
       if (pointers.size === 1) {
         if (prev.btn === 2) pan(dx, dy);
         else {
-          goal.theta += dx * 0.008;
-          goal.phi = Math.min(2.75, Math.max(0.18, goal.phi - dy * 0.008));
-          velT = dx * 0.008; velP = -dy * 0.008;
+          goal.theta += dx * 0.0045;
+          goal.phi = Math.min(2.75, Math.max(0.18, goal.phi - dy * 0.0045));
+          velT = dx * 0.0045; velP = -dy * 0.0045;
         }
       } else if (pointers.size === 2) {
         const pts = [...pointers.values()];
@@ -111,8 +111,8 @@
       if (!pointers.size) {
         canvas.style.cursor = "grab";
         // inertia: fling a little past release, damped in the loop
-        goal.theta += velT * 7;
-        goal.phi = Math.min(2.75, Math.max(0.18, goal.phi + velP * 7));
+        goal.theta += velT * 2.5;
+        goal.phi = Math.min(2.75, Math.max(0.18, goal.phi + velP * 2.5));
         velT = velP = 0;
         kick();
       }
