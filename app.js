@@ -56,6 +56,36 @@ function quantize(pixels, colorCount) {
     cells: assign.map((a) => (a < 0 ? -1 : remap.get(a))),
   };
 }
+// absorb tiny color islands (photo noise) into their most common neighbour
+// readable layer name from a file name; camera/app names become "Image"
+function cleanLayerName(fileName, fallback) {
+  const base = String(fileName || "").replace(/\.[^.]+$/, "").trim();
+  if (!base || /^[\d\s_-]+$/.test(base) || /^(image|img|screenshot|photo|dsc|pxl)/i.test(base)) return fallback;
+  return base.slice(0, 18);
+}
+function removeSpecks(cells, w, h, minSize) {
+  const out = cells.slice();
+  const seen = new Uint8Array(w * h);
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || out[start] < 0) continue;
+    const color = out[start], comp = [start], border = new Map();
+    seen[start] = 1;
+    for (let i = 0; i < comp.length; i++) {
+      const x = comp[i] % w, y = Math.floor(comp[i] / w);
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx, c = out[j];
+        if (c === color && !seen[j]) { seen[j] = 1; comp.push(j); }
+        else if (c !== color && c >= 0) border.set(c, (border.get(c) || 0) + 1);
+      }
+    }
+    if (comp.length >= minSize || !border.size) continue;
+    let best = -1, bestN = -1;
+    for (const [c, n] of border) if (n > bestN) { best = c; bestN = n; }
+    for (const j of comp) out[j] = best;
+  }
+  return out;
+}
 function smoothCells(cells, w, h) {
   const out = cells.slice();
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -461,7 +491,7 @@ function defaultState() {
       texture: { type: "none", color: "#dbeafe", gap: 6, strength: 80 },
     },
     art: {
-      resolution: 56, maxColors: 6, brightness: 0, contrast: 0,
+      resolution: 72, maxColors: 6, brightness: 0, contrast: 0,
       bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
       rotation: 0, hue: 0, gamma: 1, margin: 1,
       fillHoles: false, bridge: false, cutToShape: true,
@@ -540,8 +570,7 @@ function clipGrid(grid, body, art) {
     const cx = -body.width / 2 + (x + 0.5) * cell;
     const cy = body.depth / 2 - (y + 0.5) * cellD;
     if (insetPts && !pointInPolygon(cx, cy, insetPts)) { out[y * w + x] = -1; continue; }
-    const half = (body.socketSize || 14) / 2 + 0.6;
-    if (body.mx && Math.abs(cx) < half && Math.abs(cy) < half) out[y * w + x] = -1;
+    // the switch hole stays in the body; artwork is not cut square
   }
   return { w, h, cells: out, palette: grid.palette };
 }
@@ -724,6 +753,9 @@ if (typeof document !== "undefined") {
       if (saved) {
         const loaded = deserializeState(saved);
         if (loaded.customized && loaded.elements.length) {
+          // older autosaves kept Hebrew layer names: show them in English
+          const names = { "לב": "Heart", "טקסט": "Text", "צורה": "Shape", "תמונה": "Image" };
+          for (const el of loaded.elements) if (names[el.name]) el.name = names[el.name];
           state = loaded;
         } else if (loaded.customized && !loaded.elements.length) {
           // empty autosave would open as a blank slab: drop it, keep default
@@ -995,7 +1027,7 @@ if (typeof document !== "undefined") {
     const q = quantize(pixels, a.maxColors);
     let palette = a.lock ? snapToFilaments(q.palette) : q.palette;
     palette = palette.map((hex, i) => a.paletteOverrides[i] || hex);
-    let cells = a.smooth ? smoothCells(q.cells, w, h) : q.cells;
+    let cells = a.smooth ? removeSpecks(smoothCells(q.cells, w, h), w, h, 6) : q.cells;
     if (a.fillHoles) cells = fillHoles(cells, w, h);
     if (a.bridge) cells = fixBridges(cells, w, h);
     return clipGrid({ w, h, cells, palette }, b, a);
@@ -1681,7 +1713,7 @@ if (typeof document !== "undefined") {
       const img = new Image();
       img.onload = () => {
         const el = makeElement("image", {
-          name: file.name.replace(/\.[^.]+$/, "").slice(0, 18) || "Image",
+          name: cleanLayerName(file.name, "Image"),
           src: reader.result,
           aspect: img.naturalWidth / Math.max(1, img.naturalHeight),
           size: Math.min(state.body.width, state.body.depth) * 0.78, y: 2,
