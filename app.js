@@ -1615,11 +1615,17 @@ if (typeof document !== "undefined") {
 
   // ----- icon rail / sections (desktop) -----
   const SECTIONS = [
-    ["shape", "⬟", "Shape"], ["text", "T", "Text"], ["body", "▭", "Body"],
-    ["texture", "≋", "Texture"], ["colors", "◐", "colors"],
-    ["relief", "◭", "Relief"], ["clicker", "◎", "Clicker"],
-    ["keychain", "⚿", "Keychain"], ["bottom", "↓", "Bottom"],
-    ["fit", "⚖", "Fit"], ["export", "⤓", "Download"],
+    ["shape", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7.5 4.3v8.4L12 20.5l-7.5-4.3V7.8z"/></svg>', "Shape"],
+    ["text", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M12 6.5v12M9 18.5h6"/></svg>', "Text"],
+    ["body", '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="7.5" width="15" height="10" rx="3"/></svg>', "Body"],
+    ["texture", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5h15M4.5 12h15M4.5 15.5h15"/></svg>', "Texture"],
+    ["colors", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>', "Colors"],
+    ["relief", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.5l4.5-6 3.5 3.5 3-4 5 6.5"/></svg>', "Relief"],
+    ["clicker", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/></svg>', "Clicker"],
+    ["keychain", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="2.5"/><path d="M12 8.5v10.5M12 15h3"/></svg>', "Keychain"],
+    ["bottom", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7.5 11.5l4.5 4.5 4.5-4.5M5 20h14"/></svg>', "Bottom"],
+    ["fit", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M8.5 8v8M15.5 8v8"/></svg>', "Fit"],
+    ["export", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/></svg>', "Download"],
   ];
   for (const [id, icon, label] of SECTIONS) {
     const btn = document.createElement("button");

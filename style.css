@@ -142,3 +142,17 @@ footer { display: none; }
   .toolbar { display: none; }
   .preview-wrap { order: -1; }
 }
+
+/* ---------- polish ---------- */
+.toolbar #redoBtn { margin-inline-end: 10px; }
+.toolbar #saveBtn { margin-inline-start: 4px; }
+.toolbar #settingsBtn { margin-inline-start: 10px; }
+.toolbar button { font-size: 12.5px; min-height: 30px; padding: 5px 10px; }
+.toolbar #exportTopBtn { margin-inline-start: 6px; }
+.rail .ric { display: grid; place-items: center; width: 24px; height: 24px; }
+.rail button span:last-child { line-height: 1.2; }
+.row.compact { gap: 4px; }
+.card h3:first-child { margin-top: 0; }
+#presetRow { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+#presetRow button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; justify-content: flex-start; font-size: 12.5px; }
+#presetRow button img, #presetRow button svg { flex: none; }

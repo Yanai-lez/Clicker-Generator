@@ -9,7 +9,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 16;
+window.APP_VERSION = 17;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -54,7 +54,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <span class="brand-mark" aria-hidden="true">C</span>
     <div>
       <h1>Clicker Generator</h1>
-      <p>Design, move, print · <span class="version-badge">version 16</span></p>
+      <p>Design, move, print · <span class="version-badge">version 17</span></p>
     </div>
   </div>
   <button id="installBtn" class="primary" hidden>Install app</button>
@@ -66,7 +66,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <input id="loadInput" type="file" accept=".json,application/json" hidden>
     <button id="shareBtn">Design link</button>
     <button id="resetDefaultBtn" title="Back to default design">New design</button>
-    <button id="themeBtn" title="Dark/light mode">Dark</button>
+    <button id="themeBtn" title="Dark/light mode" hidden>Dark</button>
     <button id="settingsBtn">Settings</button>
     <button id="helpBtn">Help</button>
     <button id="exportTopBtn" class="primary">Download for print</button>
@@ -88,7 +88,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <label class="upload phone-only">Upload image or logo
         <input id="imageInputPhone" type="file" accept="image/*" hidden>
       </label>
-      <h3>Ready-made designs</h3>
+      <h3>Quick start</h3>
       <div class="row" id="presetRow"></div>
       <h3 class="desktop-only">Body shape</h3>
       <div class="row desktop-only" id="bodyShapeRow"></div>
@@ -522,11 +522,11 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </ul>
   <button id="helpClose" class="primary big">Got it</button>
 </dialog>
-<footer>Built by Yanai · version 16</footer>
+<footer>Built by Yanai · version 17</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=16"></script>
-<script src="preview3d.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="mesh.js?v=17"></script>
+<script src="preview3d.js?v=17"></script>
+<script src="app.js?v=17"></script>
 <script>
 "use strict";
 // PWA: register service worker + install prompt.
