@@ -517,11 +517,8 @@ function makeElement(type, props) {
   }, props || {});
 }
 function defaultState() {
-  const heart = makeElement("shape", {
-    name: "Heart", shape: "heart", color: "#e63946", size: 20, y: 15.5,
-  });
   const text = makeElement("text", {
-    name: "Text", text: "Yanai", color: "#1d4ed8", size: 10.5, y: -13.5,
+    name: "Text", text: "Yanai", color: "#1d4ed8", size: 12, y: 0,
   });
   return {
     version: 5, customized: false,
@@ -536,12 +533,12 @@ function defaultState() {
       texture: { type: "none", color: "#dbeafe", gap: 6, strength: 80 },
     },
     art: {
-      resolution: 72, maxColors: 6, brightness: 0, contrast: 0,
+      resolution: 96, maxColors: 6, brightness: 0, contrast: 0,
       bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
       rotation: 0, hue: 0, gamma: 1, margin: 1,
       fillHoles: false, bridge: false, cutToShape: true,
     },
-    elements: [heart, text],
+    elements: [text],
     selectedId: null,
   };
 }
@@ -1052,27 +1049,40 @@ if (typeof document !== "undefined") {
     const w = a.resolution;
     const h = clamp(Math.round(w * b.depth / b.width), 8, 120);
     const cell = b.width / w;
+    // Supersample 4x, then average each cell: drawing text/shapes directly
+    // at grid size (about 14px tall for default text) melts letterforms.
+    const SS = 4;
     const cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
+    cv.width = w * SS; cv.height = h * SS;
     let ctx = null;
     try { ctx = cv.getContext("2d", { willReadFrequently: true }); } catch (e) { ctx = null; }
     if (!ctx) return { w, h, cells: new Array(w * h).fill(-1), palette: [] };
+    ctx.scale(SS, SS);
     ctx.translate(w / 2, h / 2);
     drawTextureCanvas(ctx, w, h, cell);
     ctx.rotate(-(a.rotation || 0) * Math.PI / 180);
     for (const el of state.elements) if (el.visible) drawElementCanvas(ctx, el, cell);
     let data;
-    try { data = ctx.getImageData(0, 0, w, h).data; }
+    try { data = ctx.getImageData(0, 0, w * SS, h * SS).data; }
     catch (e) { return { w, h, cells: new Array(w * h).fill(-1), palette: [] }; }
     const pixels = [];
-    for (let i = 0; i < w * h; i++) {
-      const r = data[i * 4], g = data[i * 4 + 1], bl = data[i * 4 + 2], al = data[i * 4 + 3];
-      pixels.push(al < 128 ? null : adjustPixel(r, g, bl, a.brightness, a.contrast, a.hue, a.gamma));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let cov = 0, r = 0, g = 0, bl = 0;
+      for (let sy = 0; sy < SS; sy++) for (let sx = 0; sx < SS; sx++) {
+        const j = ((y * SS + sy) * w * SS + x * SS + sx) * 4;
+        const al = data[j + 3] / 255;
+        cov += al; r += data[j] * al; g += data[j + 1] * al; bl += data[j + 2] * al;
+      }
+      if (cov / (SS * SS) < 0.3) { pixels.push(null); continue; }
+      pixels.push(adjustPixel(r / cov, g / cov, bl / cov,
+        a.brightness, a.contrast, a.hue, a.gamma));
     }
     const q = quantize(pixels, a.maxColors);
     let palette = a.lock ? snapToFilaments(q.palette) : q.palette;
     palette = palette.map((hex, i) => a.paletteOverrides[i] || hex);
-    let cells = a.smooth ? removeSpecks(smoothCells(q.cells, w, h), w, h, 6) : q.cells;
+    const hasText = state.elements.some((el) => el.visible && el.type === "text");
+    let cells = a.smooth && !hasText
+      ? removeSpecks(smoothCells(q.cells, w, h), w, h, 6) : q.cells;
     if (a.fillHoles) cells = fillHoles(cells, w, h);
     if (a.bridge) cells = fixBridges(cells, w, h);
     return clipGrid({ w, h, cells, palette }, b, a);
@@ -1746,7 +1756,7 @@ if (typeof document !== "undefined") {
     try { localStorage.removeItem("clicker-generator-v5"); } catch (e) {}
     pushHistory();
     render();
-    status("Design reset to default: red heart and blue text.");
+    status("Design reset to default: blue text only.");
   }
   const resetBtn = $("resetDefaultBtn");
   if (resetBtn) resetBtn.addEventListener("click", resetToDefault);
