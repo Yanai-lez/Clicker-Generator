@@ -205,7 +205,38 @@ function fixDiagonals(cellsIn, w, h) {
 // Boundaries are smoothed once on the shared vertex graph, so neighbouring
 // colors keep exactly the same edge (no gaps, no overlaps).
 function traceRegions(cellsIn, w, h) {
+  // smoothing can move a boundary across a neighbouring cell on tight
+  // staircases, so each attempt is checked cell by cell and falls back to
+  // less smoothing (0 = exact pixel edges, always correct)
   const cells = fixDiagonals(cellsIn, w, h);
+  for (const iters of [2, 1, 0]) {
+    const regions = traceRegionsOnce(cells, w, h, iters);
+    if (regionsMatchCells(regions, cells, w, h)) return regions;
+  }
+  return traceRegionsOnce(cells, w, h, 0);
+}
+function pointInRing(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function regionsMatchCells(regions, cells, w, h) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const px = x + 0.5, py = y + 0.5, want = cells[y * w + x];
+    const hits = [];
+    for (const r of regions) {
+      let inside = pointInRing(px, py, r.outer);
+      for (const hl of r.holes) if (pointInRing(px, py, hl)) inside = !inside;
+      if (inside) hits.push(r.color);
+    }
+    if (want < 0 ? hits.length !== 0 : hits.length !== 1 || hits[0] !== want) return false;
+  }
+  return true;
+}
+function traceRegionsOnce(cells, w, h, iters) {
   const W = w + 1;
   const label = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : cells[y * w + x]);
   const adj = new Map();
@@ -233,7 +264,7 @@ function traceRegions(cellsIn, w, h) {
   }
   let pos = new Map();
   for (const v of adj.keys()) pos.set(v, [v % W, Math.floor(v / W)]);
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < iters; it++) {
     const next = new Map(pos);
     for (const [v, n] of adj) {
       if (n.size !== 2) continue;
