@@ -520,14 +520,17 @@ function makeElement(type, props) {
   }, props || {});
 }
 function defaultState() {
+  const bolt = makeElement("preset", {
+    name: "Bolt", preset: "bolt", size: 17, y: 8,
+  });
   const text = makeElement("text", {
-    name: "Text", text: "Yanai", color: "#1d4ed8", size: 12, y: 0,
+    name: "Text", text: "Yanai", color: "#1e3a8a", size: 11, y: -11,
   });
   return {
     version: 5, customized: false,
     body: {
       shape: "rounded", width: 52, depth: 46, thickness: 5, artHeight: 1.6,
-      color: "#ffffff", mx: true, keychain: false, keychainPos: "top",
+      color: "#22304a", mx: true, keychain: false, keychainPos: "top",
       cap: true, capColor: "#ffffff", lockSize: true, polygonSides: 6,
       relief: "raised", socketSize: 14, stemScale: 100,
       bottomText: "", bottomColor: "#2563eb", bottomLogo: null,
@@ -541,7 +544,7 @@ function defaultState() {
       rotation: 0, hue: 0, gamma: 1, margin: 1,
       fillHoles: false, bridge: false, cutToShape: true,
     },
-    elements: [text],
+    elements: [bolt, text],
     selectedId: null,
   };
 }
@@ -1309,8 +1312,10 @@ if (typeof document !== "undefined") {
     try { ok = !!(window.Preview3D && window.MeshEngine && Preview3D.init(canvas)); }
     catch (e) { ok = false; console.error("3D init failed:", e); }
     if (!ok) {
-      /* 3D only: no 2D fallback */
-      status("The 3D view did not load; showing 2D edit.");
+      ui.view3d = false;
+      $("editorSvg").hidden = false;
+      canvas.hidden = true;
+      status("The 3D view did not load on this device; showing the 2D editor instead.");
       return false;
     }
     try {
@@ -1319,11 +1324,13 @@ if (typeof document !== "undefined") {
       Preview3D.setExtraObjects(ui.importedModel ? [ui.importedModel] : []);
       Preview3D.setModel(
         MeshEngine.buildModel(modelOptions(ui.exploded ? "exploded" : "preview")),
-        state.body.width);
+        state.body.width, ui.exploded ? "exploded" : "preview");
     } catch (e) {
       console.error("3D preview failed:", e);
-      /* 3D only: no 2D fallback */
-      status("The 3D view failed (" + (e && e.message ? e.message : e) + "), showing 2D edit.");
+      ui.view3d = false;
+      $("editorSvg").hidden = false;
+      canvas.hidden = true;
+      status("The 3D view failed on this device; showing the 2D editor instead.");
       return false;
     }
     return true;
@@ -1494,7 +1501,11 @@ if (typeof document !== "undefined") {
       btn.classList.toggle("active", btn.dataset.bodyShape === b.shape));
     $("view3dBtn").classList.toggle("active", ui.view3d);
     $("sizeLabel").textContent =
-      `${b.width}×${b.depth} mm · ${grid.palette.length} colors · ${state.elements.filter((e) => e.visible).length} elements`;
+      `${b.width}×${b.depth} mm · base ${b.thickness} mm · ${grid.palette.length} colors · ${state.elements.filter((e) => e.visible).length} elements`;
+    const dims = $("dimsNote");
+    if (dims) dims.textContent =
+      `Size: ${b.width}×${b.depth} mm, base ${b.thickness} mm thick` +
+      (b.cap ? ", with a cap and MX stem beside the body in the print file." : ".");
     $("lockSizeToggle").classList.toggle("active", b.lockSize);
     $("lockSizeToggle").textContent = b.lockSize ? "Size ratio locked ✓" : "Lock size ratio";
     $("artRotRange").value = state.art.rotation || 0;
@@ -1633,6 +1644,32 @@ if (typeof document !== "undefined") {
     gridEl.innerHTML = "";
     const names = PRESET_CATEGORIES[ui.category] || Object.keys(PRESETS);
     names.forEach((name) => gridEl.appendChild(presetButton(name, true)));
+    const designGrid = $("designGrid");
+    if (designGrid && !designGrid.children.length) {
+      const designs = [
+        ["Bolt + name", "bolt", "Yanai"], ["Star + name", "star", "Yanai"],
+        ["Crown + name", "crown", "Yanai"], ["Soccer + name", "soccer", "Yanai"],
+        ["Bolt only", "bolt", ""], ["Moon + name", "moon", "Yanai"],
+      ];
+      designs.forEach(([label, preset, text]) => {
+        const btn = document.createElement("button");
+        btn.innerHTML = `${presetThumb(preset)}<span>${label}</span>`;
+        btn.addEventListener("click", () => {
+          const els = [makeElement("preset", {
+            name: PRESETS[preset].label, preset,
+            size: text ? 17 : 26, y: text ? 8 : 0,
+          })];
+          if (text) els.push(makeElement("text", {
+            name: "Text", text, color: "#1e3a8a", size: 11, y: -11,
+          }));
+          state.elements = els;
+          state.selectedId = els[els.length - 1].id;
+          commit();
+          status("Ready-made design loaded \u2713 drag the layers to move them.");
+        });
+        designGrid.appendChild(btn);
+      });
+    }
   }
   renderSeasonal();
   const ICON_LIBRARY = [
@@ -2281,6 +2318,41 @@ if (typeof document !== "undefined") {
     ui.cut = !ui.cut; ui.view3d = true; render();
   });
 
+  // ----- press the cap: animation + real click sound -----
+  let audioCtx = null;
+  function clickSound(down) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const t = audioCtx.currentTime;
+      const dur = 0.045;
+      const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2.2);
+      }
+      const src = audioCtx.createBufferSource(); src.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass"; filter.frequency.value = down ? 2600 : 3400; filter.Q.value = 1.1;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(down ? 0.5 : 0.32, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+      src.start(t);
+    } catch (e) { /* sound is a bonus; never break the press */ }
+  }
+  function pressTheCap() {
+    if (!ui.view3d) { ui.view3d = true; ui.exploded = false; render(); }
+    if (ui.exploded) { ui.exploded = false; render(); }
+    const ok = window.Preview3D && Preview3D.pressCap && Preview3D.pressCap();
+    clickSound(true);
+    setTimeout(() => clickSound(false), 150);
+    if (navigator.vibrate) navigator.vibrate(12);
+    if (!ok) status("Turn the cap on (Clicker & switch) to press it.");
+  }
+  $("pressBtn").addEventListener("click", pressTheCap);
+  $("preview3d").addEventListener("dblclick", pressTheCap);
+
   // ----- drag elements in the editor -----
   const svg = $("editorSvg");
   let drag = null;
@@ -2476,6 +2548,27 @@ if (typeof document !== "undefined") {
     const tris = objects.flatMap((o) => o.triangles);
     download("clicker.stl", new Blob([trianglesToStl(tris)], { type: "model/stl" }));
     status("STL downloaded ✓ the same model in one color, including cap and text.");
+  }));
+  $("pngBtn").addEventListener("click", () => safeDownload("PNG", () => {
+    let url = null;
+    if (ui.view3d && window.Preview3D && Preview3D.snapshot) url = Preview3D.snapshot();
+    if (!url) {
+      const svgEl = $("editorSvg");
+      const xml = new XMLSerializer().serializeToString(svgEl);
+      url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    }
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = 1200; c.height = Math.max(600, Math.round(1200 * img.height / Math.max(1, img.width)));
+      const x = c.getContext("2d");
+      x.fillStyle = "#eef1f5"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((blob) => {
+        if (blob) { download("clicker.png", blob); status("PNG picture downloaded \u2713"); }
+      }, "image/png");
+    };
+    img.src = url;
   }));
   $("copyBtn").addEventListener("click", async () => {
     try {

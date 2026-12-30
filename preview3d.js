@@ -7,6 +7,7 @@
   let ready = false, failed = false, lastRadius = 0, raf = 0, lastError = null;
   let plateGroup = null, plateSize = 256, cutOpen = false, extraObjects = [];
   let shadowPlane = null, keyLight = null;
+  let capOffset = 0, capAnim = null, lastLayout = null;
   // current + goal camera state for smooth damping
   const cam = { theta: 1.571, phi: 0.9, dist: 190 };
   const goal = { theta: 1.571, phi: 0.9, dist: 190 };
@@ -249,7 +250,7 @@
     return geo;
   }
 
-  function setModel(objects, fitMm) {
+  function setModel(objects, fitMm, layout) {
     if (!ready) return;
     while (group.children.length) {
       const child = group.children[group.children.length - 1];
@@ -260,6 +261,7 @@
     for (const obj of [...objects, ...extraObjects]) {
       if (!obj.triangles.length) continue;
       const mesh = new THREE.Mesh(creasedGeometry(obj.triangles), materialFor(obj));
+      mesh.userData.group = obj.group || "";
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -288,7 +290,36 @@
       }
     } else if (fitMm) { fitDist = clampDist(fitMm * 2.6); goal.dist = fitDist; }
     applyCut();
+    // smooth assembled <-> exploded transition: slide the cap group in
+    if (layout && lastLayout && layout !== lastLayout) {
+      const dir = layout === "exploded" ? -26 : 26;
+      capAnim = { from: dir, to: 0, start: performance.now(), dur: 520 };
+    }
+    if (layout) lastLayout = layout;
+    applyCapOffset();
     kick();
+  }
+  function applyCapOffset() {
+    if (!group) return;
+    group.children.forEach((m) => {
+      if (m.userData.group === "cap") m.position.z = capOffset;
+    });
+  }
+  // Press the cap down like a real MX switch (about 3.4 mm travel) and
+  // let it spring back. Returns false when there is no cap to press.
+  function pressCap() {
+    if (!ready || !group) return false;
+    const hasCap = group.children.some((m) => m.userData.group === "cap");
+    if (!hasCap) return false;
+    capAnim = { press: true, start: performance.now(), dur: 340 };
+    kick();
+    return true;
+  }
+  function snapshot() {
+    if (!ready) return null;
+    render();
+    try { return renderer.domElement.toDataURL("image/png"); }
+    catch (e) { return null; }
   }
 
   function kick() { if (!raf) raf = requestAnimationFrame(loop); }
@@ -302,6 +333,20 @@
     }
     if (target.distanceTo(goalTarget) > 0.02) { target.lerp(goalTarget, k); moving = true; }
     else target.copy(goalTarget);
+    if (capAnim) {
+      const t = Math.min(1, (performance.now() - capAnim.start) / capAnim.dur);
+      if (capAnim.press) {
+        // fast down, click at the bottom, spring back up
+        capOffset = t < 0.35 ? -3.4 * (t / 0.35)
+          : -3.4 * Math.cos((t - 0.35) / 0.65 * Math.PI / 2);
+      } else {
+        const e = 1 - Math.pow(1 - t, 3);
+        capOffset = capAnim.from + (capAnim.to - capAnim.from) * e;
+      }
+      applyCapOffset();
+      if (t >= 1) { capOffset = capAnim.press ? 0 : capAnim.to; capAnim = null; applyCapOffset(); }
+      else moving = true;
+    }
     render();
     if (moving) kick();
   }
@@ -331,5 +376,5 @@
     kick();
   }
 
-  window.Preview3D = { init, setModel, draw, resetView, setPlate, setCut, setExtraObjects, isReady: () => ready, hasFailed: () => failed, lastError: () => lastError };
+  window.Preview3D = { init, setModel, draw, resetView, setPlate, setCut, setExtraObjects, pressCap, snapshot, isReady: () => ready, hasFailed: () => failed, lastError: () => lastError };
 })();
