@@ -220,7 +220,7 @@
     group.traverse((m) => {
       if (!m.material) return;
       m.material.clippingPlanes = plane;
-      m.material.side = cutOpen ? THREE.DoubleSide : THREE.FrontSide;
+      m.material.side = THREE.DoubleSide; // solid from every angle, incl. top/bottom
       m.material.needsUpdate = true;
     });
   }
@@ -235,7 +235,7 @@
       color: col,
       roughness: isMetal ? 0.32 : name.indexOf("mx_") === 0 ? 0.42 : 0.55,
       metalness: isMetal ? 0.85 : 0.0,
-      side: cutOpen ? THREE.DoubleSide : THREE.FrontSide,
+      side: THREE.DoubleSide, // never a hollow shell from above/below
     });
   }
   // smooth shading on curved walls, crisp edges above 35 degrees
