@@ -1,7 +1,7 @@
 "use strict";
 // Clicker Generator v12 — original 3D preview. Renders the same mm meshes
 // that get exported, on a build plate with soft shadows and matte plastic.
-// Drag = orbit (with inertia), wheel/pinch = zoom, right/two-finger = pan.
+// Drag = orbit that follows the finger exactly (no inertia), wheel/pinch = zoom.
 (function () {
   let renderer = null, scene = null, camera = null, group = null;
   let ready = false, failed = false, lastRadius = 0, raf = 0, lastError = null;
@@ -92,9 +92,11 @@
       if (pointers.size === 1) {
         if (prev.btn === 2) pan(dx, dy);
         else {
-          goal.theta -= dx * 0.0045;
-          goal.phi += dy * 0.0045; // unlimited: full 360+ both ways
-          velT = -dx * 0.0045; velP = dy * 0.0045;
+          // 1:1 finger tracking: rotate now, not via damped goal,
+          // so the grabbed point stays under the finger. No inertia.
+          const step = 0.0055;
+          goal.theta -= dx * step; cam.theta = goal.theta;
+          goal.phi += dy * step; cam.phi = goal.phi; // unlimited 360+
         }
       } else if (pointers.size === 2) {
         const pts = [...pointers.values()];
@@ -110,9 +112,7 @@
       if (pointers.size < 2) { lastPinch = 0; lastMid = null; }
       if (!pointers.size) {
         canvas.style.cursor = "grab";
-        // inertia: fling a little past release, damped in the loop
-        goal.theta += velT * 1.2;
-        goal.phi += velP * 1.2;
+        // no inertia: rotation stops exactly where the finger stops
         velT = velP = 0;
         kick();
       }
