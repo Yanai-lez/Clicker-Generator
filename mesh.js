@@ -703,7 +703,10 @@ function generate3mf(objects, title = "Clicker") {
     resources += `  <object id="${i + 2}" name="${xmlEscape(o.name)}" pid="1" pindex="${colors.indexOf(o.color.toUpperCase())}" type="model">\n    <mesh>\n      <vertices>\n`;
     for (const [x, y, z] of verts) resources += `        <vertex x="${f3(x)}" y="${f3(y)}" z="${f3(z)}"/>\n`;
     resources += `      </vertices>\n      <triangles>\n`;
-    for (const [a, b, c] of faces) resources += `        <triangle v1="${a}" v2="${b}" v3="${c}"/>\n`;
+    // Explicit color on every triangle too: some viewers ignore the
+    // object-level pid/pindex and paint body/cap default blue.
+    const pindex = colors.indexOf(o.color.toUpperCase());
+    for (const [a, b, c] of faces) resources += `        <triangle v1="${a}" v2="${b}" v3="${c}" pid="1" p1="${pindex}"/>\n`;
     resources += `      </triangles>\n    </mesh>\n  </object>\n`;
   });
   const groups = [...new Set(parts.map((o) => o.group || "body"))];

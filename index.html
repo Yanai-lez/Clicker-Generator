@@ -9,7 +9,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 33;
+window.APP_VERSION = 34;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -54,7 +54,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <img class="brand-logo" src="logo.svg" alt="" aria-hidden="true">
     <div>
       <h1>Clicker Generator</h1>
-      <p>Design, move, print · <span class="version-badge">version 33</span></p>
+      <p>Design, move, print · <span class="version-badge">version 34</span></p>
     </div>
   </div>
   <button id="installBtn" class="primary" hidden>Install app</button>
@@ -212,7 +212,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <section class="card desktop-only" data-section="colors">
       <h2>Colors & artwork quality</h2>
       <label>Sharpness: <span id="gridLabel"></span>
-        <input id="gridRange" type="range" min="24" max="120" step="4">
+        <input id="gridRange" type="range" min="24" max="160" step="4">
       </label>
       <label>Max colors: <span id="colorCountLabel"></span>
         <input id="colorCountRange" type="range" min="2" max="8" step="1">
@@ -334,7 +334,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <button id="pngBtn" class="secondary big">Download PNG picture</button>
       <button id="copyBtn" class="secondary big">Copy settings</button>
       <p class="note" id="dimsNote"></p>
-      <p class="note">The 3MF has a separate object for each color, the cap and the bottom, with AMS extruder assignments. The cap prints beside the body, face up, so the design comes out on the top layers. Print a small test first and check the switch and stem fit.</p>
+      <p class="note">The 3MF is built from the same colorful design you see in the preview: up to 8 filament colors, each color a separate object, with AMS extruder assignments. The cap prints beside the body, face up, so the design comes out on the top layers, exactly as shown. STL has no colors — use the 3MF for a colorful print. Print a small test first and check the switch and stem fit.</p>
     </section>
 
     <section class="card phone-only">
@@ -512,11 +512,11 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </ul>
   <button id="helpClose" class="primary big">Got it</button>
 </dialog>
-<footer>Built by Yanai · version 33</footer>
+<footer>Built by Yanai · version 34</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=33"></script>
-<script src="preview3d.js?v=33"></script>
-<script src="app.js?v=33"></script>
+<script src="mesh.js?v=34"></script>
+<script src="preview3d.js?v=34"></script>
+<script src="app.js?v=34"></script>
 <script>
 "use strict";
 // PWA: register service worker + install prompt.

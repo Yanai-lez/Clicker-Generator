@@ -26,9 +26,27 @@ function quantize(pixels, colorCount) {
     const k = (r >> 4) + "," + (g >> 4) + "," + (b >> 4);
     freq.set(k, (freq.get(k) || 0) + 1);
   }
-  const seeds = [...freq.entries()].sort((a, b) => b[1] - a[1])
-    .slice(0, colorCount)
-    .map(([k]) => k.split(",").map((v) => Number(v) * 16 + 8));
+  // Seed by frequency x distance from already-picked seeds, not frequency
+  // alone: pure frequency spends every slot on shades of the dominant
+  // color and a small distinct hue (a brown stem on purple grapes, a
+  // cream slice) gets absorbed into it and disappears from the export.
+  const buckets = [...freq.entries()].map(([k, n]) => ({
+    rgb: k.split(",").map((v) => Number(v) * 16 + 8), n,
+  })).sort((a, b) => b.n - a.n);
+  const seeds = [];
+  while (seeds.length < colorCount && buckets.length) {
+    let best = null, bestScore = -1;
+    for (const b of buckets) {
+      if (seeds.some((s) => s[0] === b.rgb[0] && s[1] === b.rgb[1] && s[2] === b.rgb[2])) continue;
+      const minD = seeds.length
+        ? Math.min(...seeds.map((s) => (b.rgb[0] - s[0]) ** 2 + (b.rgb[1] - s[1]) ** 2 + (b.rgb[2] - s[2]) ** 2))
+        : 1;
+      const score = b.n * Math.sqrt(minD);
+      if (score > bestScore) { bestScore = score; best = b; }
+    }
+    if (!best) break;
+    seeds.push(best.rgb);
+  }
   while (seeds.length < colorCount) seeds.push(solid[seeds.length % solid.length].slice());
   let centers = seeds;
   let assign = new Array(pixels.length).fill(-1);
@@ -51,7 +69,7 @@ function quantize(pixels, colorCount) {
   }
   // merge shades that are visually the same color (anti-aliasing and
   // light/dark variants of one tone), so a logo keeps its clean regions
-  const MERGE_DIST2 = 46 * 46;
+  const MERGE_DIST2 = 30 * 30;
   for (let guard = 0; guard < 64; guard++) {
     const counts = centers.map(() => 0);
     assign.forEach((a) => { if (a >= 0) counts[a]++; });
@@ -539,7 +557,7 @@ function defaultState() {
       texture: { type: "none", color: "#dbeafe", gap: 6, strength: 80 },
     },
     art: {
-      resolution: 120, maxColors: 6, brightness: 0, contrast: 0,
+      resolution: 144, maxColors: 8, brightness: 0, contrast: 0,
       bgTolerance: 14, smooth: true, lock: false, paletteOverrides: [],
       rotation: 0, hue: 0, gamma: 1, margin: 1,
       fillHoles: false, bridge: false, cutToShape: true,
@@ -1794,6 +1812,10 @@ if (typeof document !== "undefined") {
         trimmedImg.onload = () => { if (typeof render === "function") render(); };
         trimmedImg.src = trimmed.src;
         imageCache.set(el.id, trimmedImg);
+        // Export must look like the preview: a colorful image needs the
+        // full palette and a fine grid, or distinct hues merge away.
+        state.art.maxColors = Math.max(state.art.maxColors || 0, 8);
+        state.art.resolution = Math.max(state.art.resolution || 0, 144);
         if (!state.customized) {
           state.elements = [el];
           state.selectedId = el.id;
@@ -2536,7 +2558,7 @@ if (typeof document !== "undefined") {
       { type: "model/3mf" }));
     status(bad.length
       ? "The 3MF downloaded, but a geometry issue was found — check it in Bambu Studio."
-      : "Color 3MF downloaded ✓ open it in Bambu Studio and assign a filament to each object.");
+      : "Color 3MF downloaded ✓ each color is a separate object; the cap sits face up beside the body, so the design prints on top as in the preview. Assign a filament to each object in Bambu Studio.");
   }));
   $("scadBtn").addEventListener("click", () => safeDownload("OpenSCAD", () => {
     const scad = MeshEngine.generateScad(MeshEngine.buildModel(modelOptions("print")));
@@ -2547,7 +2569,7 @@ if (typeof document !== "undefined") {
     const objects = MeshEngine.buildModel(modelOptions("print"));
     const tris = objects.flatMap((o) => o.triangles);
     download("clicker.stl", new Blob([trianglesToStl(tris)], { type: "model/stl" }));
-    status("STL downloaded ✓ the same model in one color, including cap and text.");
+    status("STL downloaded ✓ same model, but STL has no colors — download the 3MF for the colorful design.");
   }));
   $("pngBtn").addEventListener("click", () => safeDownload("PNG", () => {
     let url = null;
