@@ -93,7 +93,7 @@
         if (prev.btn === 2) pan(dx, dy);
         else {
           goal.theta -= dx * 0.0045;
-          goal.phi = clampPhi(goal.phi + dy * 0.0045);
+          goal.phi += dy * 0.0045; // unlimited: full 360+ both ways
           velT = -dx * 0.0045; velP = dy * 0.0045;
         }
       } else if (pointers.size === 2) {
@@ -112,7 +112,7 @@
         canvas.style.cursor = "grab";
         // inertia: fling a little past release, damped in the loop
         goal.theta += velT * 1.2;
-        goal.phi = clampPhi(goal.phi + velP * 1.2);
+        goal.phi += velP * 1.2;
         velT = velP = 0;
         kick();
       }
@@ -126,15 +126,30 @@
       kick();
     }, { passive: false });
   }
-  function clampPhi(p) { return Math.min(1.45, Math.max(0.15, p)); }
   function clampDist(d) { return Math.min(Math.max(fitDist * 2.2, 260), Math.max(fitDist * 0.45, 70, Math.min(d, 700))); }
+  // Camera basis for any theta/phi (no limits, so the view can go
+  // fully over the top and underneath). up is the continuous tangent
+  // toward decreasing phi, so passing a pole never flips the image.
+  function camBasis(theta, phi) {
+    const dir = new THREE.Vector3(
+      Math.sin(phi) * Math.cos(theta),
+      -Math.sin(phi) * Math.sin(theta),
+      Math.cos(phi));
+    const up = new THREE.Vector3(
+      -Math.cos(phi) * Math.cos(theta),
+      Math.cos(phi) * Math.sin(theta),
+      Math.sin(phi));
+    const right = new THREE.Vector3().crossVectors(dir.clone().negate(), up).normalize();
+    return { dir, up, right };
+  }
   function pan(dx, dy) {
     const s = goal.dist / 620;
-    const right = new THREE.Vector3(Math.sin(goal.theta), Math.cos(goal.theta), 0);
+    const { up, right } = camBasis(goal.theta, goal.phi);
     goalTarget.addScaledVector(right, -dx * s);
+    goalTarget.addScaledVector(up, dy * s);
     goalTarget.x = Math.max(-45, Math.min(45, goalTarget.x));
     goalTarget.y = Math.max(-45, Math.min(45, goalTarget.y));
-    goalTarget.z = Math.max(0, Math.min(45, goalTarget.z + dy * s));
+    goalTarget.z = Math.max(-20, Math.min(60, goalTarget.z));
   }
 
   // ---- build plate: textured top, darker edge, fine grid ----
@@ -364,17 +379,24 @@
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
-    camera.position.set(
-      target.x + cam.dist * Math.sin(cam.phi) * Math.cos(cam.theta),
-      target.y - cam.dist * Math.sin(cam.phi) * Math.sin(cam.theta),
-      target.z + cam.dist * Math.cos(cam.phi));
-    camera.up.set(0, 0, 1);
+    const basis = camBasis(cam.theta, cam.phi);
+    camera.position.copy(target).addScaledVector(basis.dir, cam.dist);
+    camera.up.copy(basis.up);
     camera.lookAt(target);
+    // From underneath, the build plate would hide the model: hide it
+    // once the camera is below the plate plane (it is edge-on then,
+    // so nothing visibly pops).
+    if (plateGroup) plateGroup.visible = camera.position.z > 0;
     renderer.render(scene, camera);
   }
 
   function resetView() {
-    goal.theta = HOME.theta; goal.phi = HOME.phi; goal.dist = fitDist;
+    // Nearest equivalent home angles, so reset does not spin back
+    // through every turn the user made.
+    const turn = Math.PI * 2;
+    goal.theta = HOME.theta + turn * Math.round((goal.theta - HOME.theta) / turn);
+    goal.phi = HOME.phi + turn * Math.round((goal.phi - HOME.phi) / turn);
+    goal.dist = fitDist;
     if (homeTarget) goalTarget.copy(homeTarget);
     kick();
   }
