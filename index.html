@@ -9,7 +9,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
 "use strict";
 // Self-update: if a newer version is deployed, reload once with a
 // cache-busting query so returning visitors never stay on an old build.
-window.APP_VERSION = 34;
+window.APP_VERSION = 35;
 window.versionDecision = function (running, remote, alreadyTried) {
   remote = Number(remote);
   if (!isFinite(remote) || remote <= running) return "stay";
@@ -54,7 +54,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <img class="brand-logo" src="logo.svg" alt="" aria-hidden="true">
     <div>
       <h1>Clicker Generator</h1>
-      <p>Design, move, print · <span class="version-badge">version 34</span></p>
+      <p>Design, move, print · <span class="version-badge">version 35</span></p>
     </div>
   </div>
   <button id="installBtn" class="primary" hidden>Install app</button>
@@ -249,6 +249,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
     <section class="card desktop-only" data-section="relief">
       <h2>Relief</h2>
       <div class="row" id="reliefRow">
+        <button data-relief="flush">Flat (inlay)</button>
         <button data-relief="raised">Raised</button>
         <button data-relief="engraved">Engraved</button>
         <button data-relief="stepped">Stepped</button>
@@ -256,7 +257,7 @@ window.versionDecision = function (running, remote, alreadyTried) {
       <label>Artwork height: <span id="pixelHeightLabel"></span> mm
         <input id="pixelHeightRange" type="range" min="0.8" max="4" step="0.2">
       </label>
-      <p class="note">Stepped: each color at a different height, like stairs.</p>
+      <p class="note">Flat (inlay) is the default: the design sits in the cap face, in the same plane — it does not protrude. Stepped: each color at a different height, like stairs.</p>
     </section>
 
     <section class="card desktop-only" data-section="clicker">
@@ -512,11 +513,11 @@ window.versionDecision = function (running, remote, alreadyTried) {
   </ul>
   <button id="helpClose" class="primary big">Got it</button>
 </dialog>
-<footer>Built by Yanai · version 34</footer>
+<footer>Built by Yanai · version 35</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="mesh.js?v=34"></script>
-<script src="preview3d.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="mesh.js?v=35"></script>
+<script src="preview3d.js?v=35"></script>
+<script src="app.js?v=35"></script>
 <script>
 "use strict";
 // PWA: register service worker + install prompt.

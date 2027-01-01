@@ -453,11 +453,11 @@ function crossPoints(len, arm) {
     [-t, -t], [-t, -a], [t, -a], [t, -t], [a, -t], [a, t]];
 }
 // cap centered at origin with rim at z0 (switch cavity faces down)
-function addMxCap(out, pts, z0, fit) {
+function addMxCap(out, pts, z0, fit, topZ) {
   const mid = z0 + MX.cavityDepth;
   addStarRing(out, pts, squarePts(MX.cavity), z0, mid);
   addStarRing(out, circlePts(MX.bossR), crossPoints(MX.crossLen * fit, MX.crossArm * fit), z0, mid);
-  addStarPrism(out, pts, mid, z0 + MX.capHeight);
+  addStarPrism(out, pts, mid, topZ != null ? topZ : z0 + MX.capHeight);
 }
 // recognizable Cherry MX switch for the preview; plate = top of the deck
 function switchObjects(plate) {
@@ -548,10 +548,17 @@ function buildModel(o) {
   }
   let artBase = o.cap ? capZ + capH : thick;
   if (layout === "exploded") artBase += o.cap ? 10 : 18;
+  // Flush inlay (default): the design must NOT protrude above the cap.
+  // The cap top is lowered by the inlay depth and the artwork plus a
+  // cap-colored background fill that depth, so design and cap face end
+  // in exactly the same plane, like multicolor top layers.
+  const flush = !!grid && o.relief !== "raised" && o.relief !== "engraved" && o.relief !== "stepped";
+  const inlay = 0.8;
   if (o.cap) {
     const tris = [];
-    if (o.mxSocket) addMxCap(tris, capPts, capZ, o.stemScale || 1);
-    else addStarPrism(tris, capPts, capZ, capZ + capH);
+    const capTop = capZ + capH - (flush && layout !== "exploded" ? inlay : 0);
+    if (o.mxSocket) addMxCap(tris, capPts, capZ, o.stemScale || 1, capTop);
+    else addStarPrism(tris, capPts, capZ, capTop);
     const placed = capX ? tris.map((t) => t.map(([x, y, z]) => [x + capX, y, z])) : tris;
     objects.push({ name: "cap", color: o.capColor || bodyColor, triangles: placed, group: "cap" });
   }
@@ -559,6 +566,7 @@ function buildModel(o) {
     const lift = layout === "print" ? 0 : 0.02;
     const n = grid.palette.length;
     const zFor = (ci) => {
+      if (flush) return [artBase - inlay, artBase];
       if (o.relief === "engraved") return [artBase - Math.min(ph, 1.6) + lift, artBase + lift];
       const height = o.relief === "stepped" ? ph * (0.55 + 0.45 * (ci + 1) / n) : ph;
       return [artBase, artBase + height];
@@ -566,6 +574,27 @@ function buildModel(o) {
     colorMeshes(grid, width, depth, zFor, capX, false).forEach((tris, ci) => {
       if (tris.length) objects.push({ name: "color_" + (ci + 1), color: grid.palette[ci], triangles: tris, group: o.cap ? "cap" : "body" });
     });
+    if (flush) {
+      // background fill in the cap/body color: complement of the artwork
+      // inside the clipped outline, plus the ring out to the cap edge,
+      // all in the same plane as the design.
+      const surfaceColor = o.cap ? (o.capColor || bodyColor) : bodyColor;
+      const inset = padOutline(L.pts, -0.9);
+      const bgCells = grid.cells.map((c, i) => {
+        if (c >= 0) return -1;
+        const x = i % grid.w, y = Math.floor(i / grid.w);
+        const cx = -width / 2 + (x + 0.5) * width / grid.w;
+        const cy = depth / 2 - (y + 0.5) * depth / grid.h;
+        return pointInPolygon(cx, cy, inset) ? 0 : -1;
+      });
+      const bgTris = colorMeshes({ w: grid.w, h: grid.h, cells: bgCells, palette: [surfaceColor] },
+        width, depth, () => [artBase - inlay, artBase], capX, false)[0];
+      const ringTris = [];
+      addStarRing(ringTris, o.cap ? capPts : L.pts, inset, artBase - inlay, artBase);
+      const ringPlaced = capX ? ringTris.map((t) => t.map(([x, y, z]) => [x + capX, y, z])) : ringTris;
+      objects.push({ name: o.cap ? "cap_top" : "body_top", color: surfaceColor,
+        triangles: bgTris.concat(ringPlaced), group: o.cap ? "cap" : "body" });
+    }
   }
   if (o.showSwitch && o.mxSocket && layout !== "print") objects.push(...switchObjects(plate));
   if (o.bottomGrid && o.bottomGrid.palette && o.bottomGrid.palette.length) {
