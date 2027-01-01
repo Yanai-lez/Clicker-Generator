@@ -11,7 +11,7 @@
   // current + goal camera state for smooth damping
   const cam = { theta: 1.571, phi: 0.9, dist: 190 };
   const goal = { theta: 1.571, phi: 0.9, dist: 190 };
-  let fitDist = 190, target = null, goalTarget = null;
+  let fitDist = 190, target = null, goalTarget = null, homeTarget = null;
   const HOME = { theta: 1.571, phi: 0.9 };
 
   function init(canvas) {
@@ -92,16 +92,15 @@
       if (pointers.size === 1) {
         if (prev.btn === 2) pan(dx, dy);
         else {
-          goal.theta += dx * 0.0045;
-          goal.phi = Math.min(2.75, Math.max(0.18, goal.phi - dy * 0.0045));
-          velT = dx * 0.0045; velP = -dy * 0.0045;
+          goal.theta -= dx * 0.0045;
+          goal.phi = clampPhi(goal.phi + dy * 0.0045);
+          velT = -dx * 0.0045; velP = dy * 0.0045;
         }
       } else if (pointers.size === 2) {
         const pts = [...pointers.values()];
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
         if (lastPinch > 0) goal.dist = clampDist(goal.dist * lastPinch / Math.max(d, 1));
-        if (lastMid) pan(mid.x - lastMid.x, mid.y - lastMid.y);
         lastPinch = d; lastMid = mid;
       }
       kick();
@@ -112,8 +111,8 @@
       if (!pointers.size) {
         canvas.style.cursor = "grab";
         // inertia: fling a little past release, damped in the loop
-        goal.theta += velT * 2.5;
-        goal.phi = Math.min(2.75, Math.max(0.18, goal.phi + velP * 2.5));
+        goal.theta += velT * 1.2;
+        goal.phi = clampPhi(goal.phi + velP * 1.2);
         velT = velP = 0;
         kick();
       }
@@ -127,12 +126,15 @@
       kick();
     }, { passive: false });
   }
-  function clampDist(d) { return Math.min(700, Math.max(45, d)); }
+  function clampPhi(p) { return Math.min(1.45, Math.max(0.15, p)); }
+  function clampDist(d) { return Math.min(Math.max(fitDist * 2.2, 260), Math.max(fitDist * 0.45, 70, Math.min(d, 700))); }
   function pan(dx, dy) {
     const s = goal.dist / 620;
     const right = new THREE.Vector3(Math.sin(goal.theta), Math.cos(goal.theta), 0);
     goalTarget.addScaledVector(right, -dx * s);
-    goalTarget.z = Math.max(-10, Math.min(90, goalTarget.z + dy * s));
+    goalTarget.x = Math.max(-45, Math.min(45, goalTarget.x));
+    goalTarget.y = Math.max(-45, Math.min(45, goalTarget.y));
+    goalTarget.z = Math.max(0, Math.min(45, goalTarget.z + dy * s));
   }
 
   // ---- build plate: textured top, darker edge, fine grid ----
@@ -262,6 +264,7 @@
       if (!obj.triangles.length) continue;
       const mesh = new THREE.Mesh(creasedGeometry(obj.triangles), materialFor(obj));
       mesh.userData.group = obj.group || "";
+      mesh.frustumCulled = false;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -276,13 +279,16 @@
     if (!box.isEmpty()) {
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
-      goalTarget.set(center.x, center.y, Math.max(4, box.min.z + size.z * 0.42));
+      homeTarget = new THREE.Vector3(center.x, center.y, Math.max(4, box.min.z + size.z * 0.42));
+      if (!lastRadius || (layout && lastLayout && layout !== lastLayout))
+        goalTarget.copy(homeTarget);
       const radius = Math.max(size.x, size.y, size.z * 1.25) / 2 || (fitMm || 48) / 2;
       const vFov = camera.fov * Math.PI / 180;
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(camera.aspect || 1, 0.6));
       // frame model plus a generous slice of plate around it
       fitDist = clampDist(radius / Math.sin(Math.min(vFov, hFov) / 2) * 1.28);
-      if (!lastRadius || Math.abs(radius - lastRadius) / lastRadius > 0.05) goal.dist = fitDist;
+      if (!lastRadius) goal.dist = fitDist;
+      goal.dist = clampDist(goal.dist);
       lastRadius = radius;
       if (shadowPlane) {
         shadowPlane.scale.set(size.x * 1.45 / 90, size.y * 1.45 / 90, 1);
@@ -290,11 +296,7 @@
       }
     } else if (fitMm) { fitDist = clampDist(fitMm * 2.6); goal.dist = fitDist; }
     applyCut();
-    // smooth assembled <-> exploded transition: slide the cap group in
-    if (layout && lastLayout && layout !== lastLayout) {
-      const dir = layout === "exploded" ? -26 : 26;
-      capAnim = { from: dir, to: 0, start: performance.now(), dur: 520 };
-    }
+    capAnim = null; capOffset = 0;
     if (layout) lastLayout = layout;
     applyCapOffset();
     kick();
@@ -373,6 +375,7 @@
 
   function resetView() {
     goal.theta = HOME.theta; goal.phi = HOME.phi; goal.dist = fitDist;
+    if (homeTarget) goalTarget.copy(homeTarget);
     kick();
   }
 
